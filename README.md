@@ -10,15 +10,6 @@
 
 # TinyTitan — Project Update & Long-Term Support
 
-> [!IMPORTANT]
-> **v7.6 LTS is now available.** It ships full multimodal support across all 3 models / 4 installs:
->
-> - **Qwen 4 35B-A3B (`4E-16R`)** — routed experts 4-bit, bf16 rest, fp16 n-gram table, native 1M context, live **image**, **video**, and **PDF** input.
-> - **Ornith 1.5 35B-A3B (4-bit)** — live **image**, **video**, and **PDF** input.
-> - **Inkling 2 Mini (UD-Q4_K_XL & NVFP4)** — live **image** and **PDF** input (bare `<|unused_200054|>` marker + `MediaEmbeddings` injection), plus the 8-slot/1M prefetch-eviction fix.
-> - **TPP/1.2 plugin contract** — explicit `imageInput`, `videoInput`, and `pdfInput` capability declarations with `media-contract` conformance enforcement across all built-in plugins.
-> - **Updated OpenCode config** — all 4 models with max context, reasoning modes, and multimodal modalities.
-
 For several months, **TinyTitan** has consistently outperformed
 established LLM inference engines such as `llama.cpp` by **20–25%**
 on Apple Silicon.
