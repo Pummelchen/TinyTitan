@@ -48,12 +48,12 @@ Future development resources will be redirected towards:
 
 Measured on a base 8-core M3 MacBook Pro with 24 GB (peak greedy decode after warm-up):
 
-| Model | Quantization | Configuration | GPU | Terminal-Bench 2.x | Terminal-Bench 4.x |
-| --- | --- | --- | ---: | ---: | ---: |
-| Qwen 4 35B-A3B | 4E-16R | `--ram-budget 12G --max-context 262144 --kv-bits 8` (40 slots) | **9.7 tok/s** | NA | **21.2% (4.1)** |
-| Inkling 2 Mini 26B-A5B | UD-Q4_K_XL (Unsloth) | `--ram-budget 14G --max-context 16384 --kv-bits 4` (100 slots) | **12.9 tok/s** | 71.6% (2.1) | 5.6% (4.0) |
-| Inkling 2 Mini 26B-A5B | Original (NVFP4/MXFP8) | `--ram-budget 14G --max-context 16384 --kv-bits 4` (84 slots) | **9.1 tok/s** | 71.6% (2.1) | 5.6% (4.0) |
-| Ornith 1.5 35B-A3B | 4-bit | `--ram-budget 14G --max-context 32768 --kv-bits 8` (160 slots) | **17.0 tok/s** | 68.5% (2.1) | NA |
+| Model | Quantization | Configuration | GPU | Terminal-Bench 2.x | Terminal-Bench 4.0 | Terminal-Bench 4.1 |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Qwen 4 35B-A3B | 4E-16R | `--ram-budget 12G --max-context 262144 --kv-bits 8` (40 slots) | **9.7 tok/s** | NA | NA | **21.2%** |
+| Inkling 2 Mini 26B-A5B | UD-Q4_K_XL (Unsloth) | `--ram-budget 14G --max-context 16384 --kv-bits 4` (100 slots) | **12.9 tok/s** | 71.6% (2.1) | 5.6% | NA |
+| Inkling 2 Mini 26B-A5B | Original (NVFP4/MXFP8) | `--ram-budget 14G --max-context 16384 --kv-bits 4` (84 slots) | **9.1 tok/s** | 71.6% (2.1) | 5.6% | NA |
+| Ornith 1.5 35B-A3B | 4-bit | `--ram-budget 14G --max-context 32768 --kv-bits 8` (160 slots) | **17.0 tok/s** | 68.5% (2.1) | NA | NA |
 
 ### 6.x results
 
