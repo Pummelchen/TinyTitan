@@ -46,7 +46,7 @@ Future development resources will be redirected towards:
 ## Long-Term Support
 
 > [!IMPORTANT]
-> **TinyTitan v7.5** will be a **long-term support (LTS) release**. No new
+> **TinyTitan v7.6** will be a **long-term support (LTS) release**. No new
 > features or LLM models are planned. New models will be accepted only through
 > a **fully working pull request** using the
 > [LLM plugin specification](docs/plugin-api-v1.md).
@@ -64,16 +64,6 @@ Measured on a base 8-core M3 MacBook Pro with 24 GB (`--ram-budget 14G` / `12G`,
 | Inkling 2 Mini 26B-A5B | UD-Q4_K_XL (Unsloth) | Text, Image, PDF | `--ram-budget 14G --max-context 16384 --kv-bits 4` (100 slots) | **12.9 tok/s** | 72% (2.1) | 5.6% |
 | Inkling 2 Mini 26B-A5B | Original (NVFP4/MXFP8) | Text, Image, PDF | `--ram-budget 14G --max-context 16384 --kv-bits 4` (84 slots) | **9.1 tok/s** | 72% (2.1) | 5.6% |
 
-**Qwen 4 35B-A3B (post-7.5, TT-149/TT-150):** the shipped recipe is now
-4-bit routed experts / **bf16 rest** / fp16 n-gram table. Image input is live
-(native ViT, image decode/resize, embedding injection, OpenAI/Anthropic/
-Responses image parts; `api-feature-check --media` 11/11). v7.6 LTS adds live
-video and PDF input on Qwen 4 and Ornith, and live image and PDF input on both
-Inkling 2 Mini installs. The 4E-16R build measures **6.21 tok/s** at
-`--ram-budget 12G --max-context 262144 --kv-bits 8` (40 slots), with a
-**15.06G** 1M floor at 4-bit KV; its golden is byte-identical on re-check and
-`api-feature-check` is **11/11**, including image input. The ANE prefill sidecar is faster but produces a
-different greedy continuation, so it is rejected on quality, not shipped.
 
 ### 6.x results
 
