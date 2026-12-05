@@ -161,13 +161,13 @@ import Testing
         #expect(chat.messages.isEmpty)
     }
 
-    @Test func nonTextPartsAreRejected() throws {
+    @Test func unsupportedMediaPartsAreRejected() throws {
         let request = try decode(
             """
             {
               "model": "m",
               "input": [{"type": "message", "role": "user",
-                         "content": [{"type": "input_image", "image_url": "x"}]}]
+                         "content": [{"type": "input_audio", "data": "x"}]}]
             }
             """)
         #expect(throws: ServerRequestError.self) {

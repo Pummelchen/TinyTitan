@@ -43,8 +43,16 @@ struct ReasoningDefaultTests {
                 "arch": arch, "files": [:], "expertsPerLayer": 256,
                 "numLayers": 40, "expertStride": 16384,
                 "quant": [
-                    "embedding": slot(8), "attention": slot(8), "router": slot(8),
+                    "embedding": slot(4), "attention": slot(4), "router": slot(8),
                     "sharedExpert": slot(8), "routedExpert": slot(4),
+                    "promoted": [
+                        "embed_tokens", "self_attn.q_proj", "self_attn.k_proj",
+                        "self_attn.v_proj", "self_attn.o_proj", "linear_attn.in_proj_qkv",
+                        "linear_attn.in_proj_z", "linear_attn.in_proj_a",
+                        "linear_attn.in_proj_b", "linear_attn.out_proj", "mlp.gate",
+                        "mlp.shared_expert.gate_proj", "mlp.shared_expert.up_proj",
+                        "mlp.shared_expert.down_proj",
+                    ],
                 ],
             ]
             try JSONSerialization.data(

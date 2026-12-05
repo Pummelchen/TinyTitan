@@ -28,8 +28,8 @@ struct ChatDialectTests {
         }
     }
 
-    @Test func protocolVersionIsOnePointOne() {
-        #expect(ProtocolVersion.current == ProtocolVersion(major: 1, minor: 1))
+    @Test func protocolVersionIsOnePointTwo() {
+        #expect(ProtocolVersion.current == ProtocolVersion(major: 1, minor: 2))
     }
 
     @Test func referenceDialectPropertiesMatchContracts() {

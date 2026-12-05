@@ -157,22 +157,21 @@ import Testing
         #expect(chat.messages[0].content == .text("one\n\ntwo"))
     }
 
-    @Test func imageBlocksAreRefusedByPath() throws {
+    @Test func unsupportedMediaBlocksAreRefusedByPath() throws {
         do {
             _ = try map(
                 """
                 {"model":"m","max_tokens":8,
-                 "messages":[{"role":"user","content":[{"type":"image","source":{"type":"url","url":"http://x/y.png"}}]}]}
+                 "messages":[{"role":"user","content":[{"type":"audio","source":{"type":"url","url":"http://x/y.wav"}}]}]}
                 """)
             Issue.record("expected a refusal")
         } catch let error as ServerRequestError {
-            guard case .invalid(let message, let param, let code) = error else {
+            guard case .invalid(_, let param, let code) = error else {
                 Issue.record("unexpected \(error)")
                 return
             }
             #expect(param == "messages.0.content.0")
             #expect(code == "unsupported_value")
-            #expect(message.contains("text-only"))
             let envelope = AnthropicErrorEnvelope.from(error, requestID: "req_1")
             #expect(envelope.type == "error")
             #expect(envelope.error.type == "invalid_request_error")

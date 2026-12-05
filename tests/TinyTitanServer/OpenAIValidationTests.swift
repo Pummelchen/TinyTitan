@@ -1324,7 +1324,7 @@ struct ServerArgumentTests {
         }
     }
 
-    @Test func mediaContentPartsAreRefusedWithTheVisionPointer() throws {
+    @Test func imageContentPartsAreAcceptedAndDecoded() throws {
         let data = Data(
             #"""
             {"model":"m","messages":[{"role":"user","content":[
@@ -1333,16 +1333,9 @@ struct ServerArgumentTests {
             ]}]}
             """#.utf8)
         let request = try JSONDecoder().decode(OpenAIChatRequest.self, from: data)
-        do {
-            _ = try OpenAIRequestValidator.validate(request, modelID: "m")
-            Issue.record("an image part was accepted by a text-only build")
-        } catch let error as ServerRequestError {
-            guard case .unsupportedOperation(let operation) = error else {
-                Issue.record("unexpected error \(error)")
-                return
-            }
-            #expect(operation.contains("TT-148"))
-        }
+        let validated = try OpenAIRequestValidator.validate(request, modelID: "m")
+        #expect(validated.images.count == 1)
+        #expect(validated.messages.first?.parts == [.image, .text("describe")])
     }
 
 }

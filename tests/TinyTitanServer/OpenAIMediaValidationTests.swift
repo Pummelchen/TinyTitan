@@ -79,15 +79,15 @@ struct OpenAIMediaValidationTests {
         }
     }
 
-    @Test func videoIsRefusedUntilItIsImplemented() throws {
-        #expect(throws: ServerRequestError.self) {
-            try validate(
-                """
-                {"model":"m","messages":[{"role":"user","content":[
-                  {"type":"video_url","video_url":{"url":"data:video/mp4;base64,AAAA"}}
-                ]}]}
-                """)
-        }
+    @Test func videoDataURLIsDecoded() throws {
+        let validated = try validate(
+            """
+            {"model":"m","messages":[{"role":"user","content":[
+              {"type":"video_url","video_url":{"url":"data:video/mp4;base64,AAAA"}}
+            ]}]}
+            """)
+        #expect(validated.videos.count == 1)
+        #expect(validated.messages.first?.parts == [.video])
     }
 
     @Test func aTextOnlyRequestHasNoMedia() throws {
