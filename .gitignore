@@ -40,6 +40,11 @@ xcuserdata/
 *.pdf
 weights/
 models/
+# …except the committed multimodal input corpus (TT-151). Its PDFs are the
+# document a client attaches, not a model blob, and the point of the fixture is
+# that a clean checkout has the exact bytes the recorded answers were checked
+# against. The parent directory is not ignored, so the negation takes effect.
+!media_test/pdf/*.pdf
 # Repacked model directories (manifest.json/layout.json inside aren't caught by *.bin).
 # `.ssdai` is the name since 5.15; `.gturbo` installs built before that are still ignored.
 *.ssdai/

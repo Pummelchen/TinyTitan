@@ -17,6 +17,7 @@ here was checked against the tree, and the counts are from that pass.
 | `plugins/` | Client-side configuration for tools that drive the server; `plugins/opencode-tinytitan/` is the OpenCode provider config. DeepSeek Harness support was retired on 2026-11-26 and its bundle removed | yes |
 | `examples/` | Consumer packages that use this one as a dependency: `examples/embedded/` is the fixture behind `tools/embedded-dependency-check.sh` (SwiftPM), and `examples/library-demo/` builds two terminal apps against the released `.a` and `.dylib` (no SwiftPM) | yes |
 | `assets/` | Brand assets (wordmark, slogans) | yes |
+| `media_test/` | The committed multimodal input corpus: the same twenty-five subjects as a JPEG, an MP4 and a PDF, for attaching image, video and document input through a client (TT-151). `tools/api-feature-check.py` synthesises its own inputs and does not read it | yes |
 | `.build/`, `models/` | SwiftPM's build directory and the installed models | **no** — ignored, and never a source of truth |
 
 `plugins/opencode-tinytitan/` is one `opencode.json` (the `tinytitan` provider,
@@ -32,7 +33,9 @@ a Node package.
 The two ignored directories are the only large ones (`models/` is the whole
 point of the project and is hundreds of GB; `.build/` is disposable). Nothing
 else in the tree is generated, so a clean checkout is the tree plus whatever
-models you installed.
+models you installed. `media_test/` is the one committed fixture set with real
+weight — 31 MB, 28 MB of it the clips — which is why its PDFs carry a `.gitignore`
+exception beside the global `*.pdf` rule that exists for model blobs.
 
 ## Products
 
