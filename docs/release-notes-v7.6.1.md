@@ -76,9 +76,9 @@ vision path: 5.5x end-to-end, ~16x on the encode. Text numerics are untouched;
   and answered via the ffmpeg fallback.
 - CI on the tagged commit: see the run for this tag (compile/test required,
   CodeQL advisory).
-- **Not checked:** the Ornith and Inkling golden baselines are not installed on
-  this machine, so they are reported not checked, not re-measured. No model was
-  fetched to fill a row.
+- **Not checked (no input):** `ornith-4`, `inkling2-gguf-q4` and
+  `inkling2-nvfp4` are not installed on this machine, so their golden baselines
+  are reported not checked, not re-measured. No model was fetched to fill a row.
 
 ## Checksum
 
