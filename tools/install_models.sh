@@ -81,10 +81,21 @@ log_install_outputs() {
 # usable and text-only, and prints the retry command rather than failing the
 # 70-114 GB install that already succeeded (issue #38).
 install_vision_sidecar() {
-  local install="$1" repo="$2" revision="$3"
+  local install="$1" repo="$2" revision="$3" py="${python:-}"
   [[ -f "$install/vision/vision_weights.safetensors" ]] && return 0
+  # `install_one` resolves Python only for the converted rows; a direct
+  # `repack` (both Inkling installs) reaches here with it unset. Resolve it
+  # here rather than letting an empty command look like a network failure.
+  if [[ -z "$py" ]]; then
+    py="$(tinytitan_resolve_python)" || {
+      echo "warning: installed without the vision sidecar: no Python 3.10+" >&2
+      echo "         with numpy/ml_dtypes/safetensors was found. Retry with:" >&2
+      echo "         python3 tools/extract_qwen4_vision.py --repo $repo --revision $revision --output $install/vision" >&2
+      return 0
+    }
+  fi
   echo "extracting the vision tower -> $install/vision (~1 GB fetch)"
-  if "$python" "$ROOT/tools/extract_qwen4_vision.py" \
+  if "$py" "$ROOT/tools/extract_qwen4_vision.py" \
       --repo "$repo" --revision "$revision" --output "$install/vision"; then
     return 0
   fi
