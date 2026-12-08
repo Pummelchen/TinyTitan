@@ -43,7 +43,8 @@ The checkpoint is a vision-language wrapper (`model_type: qwen4_moe`,
 text model only; the vision tower's 333 tensors are extracted separately into
 `vision/` by `tools/extract_qwen4_vision.py`, which `tools/install_models.sh`
 now runs as the final step of the Qwen 4 install (a ~1 GB range fetch from the
-pinned revision). If that step is skipped or fails, the server is right to list
+pinned revision); the same helper extracts Ornith's and Inkling's sidecars from
+their pins. If that step is skipped or fails, the server is right to list
 the route as text-only — `capabilities.vision` is `false` — and prints the retry
 command; re-running it produces a sidecar with byte-identical tensors. That
 directory is not covered by the text receipt (the verifier warns it is

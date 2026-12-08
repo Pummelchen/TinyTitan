@@ -73,6 +73,26 @@ log_install_outputs() {
   done < <(find "$install_dir" -type f ! -name '.DS_Store' | sort)
 }
 
+
+# Every shipped family's vision tower is a separate sidecar: the text
+# converters drop model.visual.* and the source shards are deleted as they
+# convert. Extract it once per install from the pinned checkpoint revision
+# (a range fetch, never a second model download). A failure leaves the install
+# usable and text-only, and prints the retry command rather than failing the
+# 70-114 GB install that already succeeded (issue #38).
+install_vision_sidecar() {
+  local install="$1" repo="$2" revision="$3"
+  [[ -f "$install/vision/vision_weights.safetensors" ]] && return 0
+  echo "extracting the vision tower -> $install/vision (~1 GB fetch)"
+  if "$python" "$ROOT/tools/extract_qwen4_vision.py" \
+      --repo "$repo" --revision "$revision" --output "$install/vision"; then
+    return 0
+  fi
+  echo "warning: installed without the vision sidecar; image, video and PDF" >&2
+  echo "         input will be refused until it is added. Retry with:" >&2
+  echo "         python3 tools/extract_qwen4_vision.py --repo $repo --revision $revision --output $install/vision" >&2
+}
+
 # The converters need a Python with numpy/ml_dtypes/safetensors at 3.10 or
 # newer. Resolved by capability rather than by name: `python3` is 3.9 on a
 # stock macOS and lacks the packages, while a pinned `python3.13` fails on a
@@ -572,6 +592,8 @@ install_one() {
         else
           "$BIN" --model "$name" --output "$MODELS/$dir" || return 1
         fi
+        install_vision_sidecar "$MODELS/$dir" \
+            thinkingmachines/Inkling-2-Mini ed40e7da625f594fc9c4990f5f66be24873c22d7
         log_install_outputs "$MODELS/$dir" "$checksum_log" "$dir"
         ;;
       convert_qwen35moe)
@@ -598,6 +620,8 @@ install_one() {
         echo "installing $name -> models/$dir"
         "$BIN" --input-snapshot "$snap" \
             --model-id "$model_id" --output "$MODELS/$dir" || return 1
+        install_vision_sidecar "$MODELS/$dir" \
+            ornith-ai/Ornith-1.5-35B-A3B 10fbf86fed7ecee4a061f8b499a618f46001cac1
         log_install_outputs "$MODELS/$dir" "$checksum_log" "$dir"
         ;;
       convert_qwen4flash)
@@ -622,20 +646,8 @@ install_one() {
         echo "installing $name -> models/$dir"
         "$BIN" --input-snapshot "$snap" \
             --model-id "$model_id" --output "$MODELS/$dir" --share-ngram-table || return 1
-        # The text converter drops model.visual.*, and the source shards are
-        # deleted as they convert, so the vision tower is a separate range fetch
-        # into <install>/vision. Without it the server correctly reports the
-        # route as text-only (issue #38): the install would not match the
-        # qualified 4E-16R recipe the matrix advertises.
-        if [[ ! -f "$MODELS/$dir/vision/vision_weights.safetensors" ]]; then
-          echo "extracting the Qwen 4 vision tower -> models/$dir/vision (~1 GB fetch)"
-          if ! "$python" "$ROOT/tools/extract_qwen4_vision.py" \
-              --output "$MODELS/$dir/vision"; then
-            echo "warning: installed without the vision sidecar; image, video and" >&2
-            echo "         PDF input will be refused until it is added. Retry with:" >&2
-            echo "         python3 tools/extract_qwen4_vision.py --output models/$dir/vision" >&2
-          fi
-        fi
+        install_vision_sidecar "$MODELS/$dir" \
+            Qwen/Qwen4-35B-A3B c06f0c19d9411aba77f8d5948f69ae825c7161cb
         log_install_outputs "$MODELS/$dir" "$checksum_log" "$dir"
         ;;
       unsupported)
