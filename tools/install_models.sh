@@ -622,6 +622,20 @@ install_one() {
         echo "installing $name -> models/$dir"
         "$BIN" --input-snapshot "$snap" \
             --model-id "$model_id" --output "$MODELS/$dir" --share-ngram-table || return 1
+        # The text converter drops model.visual.*, and the source shards are
+        # deleted as they convert, so the vision tower is a separate range fetch
+        # into <install>/vision. Without it the server correctly reports the
+        # route as text-only (issue #38): the install would not match the
+        # qualified 4E-16R recipe the matrix advertises.
+        if [[ ! -f "$MODELS/$dir/vision/vision_weights.safetensors" ]]; then
+          echo "extracting the Qwen 4 vision tower -> models/$dir/vision (~1 GB fetch)"
+          if ! "$python" "$ROOT/tools/extract_qwen4_vision.py" \
+              --output "$MODELS/$dir/vision"; then
+            echo "warning: installed without the vision sidecar; image, video and" >&2
+            echo "         PDF input will be refused until it is added. Retry with:" >&2
+            echo "         python3 tools/extract_qwen4_vision.py --output models/$dir/vision" >&2
+          fi
+        fi
         log_install_outputs "$MODELS/$dir" "$checksum_log" "$dir"
         ;;
       unsupported)
