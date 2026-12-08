@@ -28,6 +28,13 @@ of silently serving text-only (#38).
   ordering differs).
 - `tools/lint.sh`: 19/19; the shell and shellcheck gates are green; CI on the
   tagged commit (compile/test) is the release gate.
+- **CI:** the tagged commit's run was cancelled by the runner infrastructure
+  (https://github.com/Pummelchen/TinyTitan/actions/runs/48079218902) after 15
+  minutes, on every attempt; the same CI passed on the substantive commit
+  `b4c8204` (https://github.com/Pummelchen/TinyTitan/actions/runs/48058463993).
+  This release is published over that cancelled run with
+  `TINYTITAN_RELEASE_ALLOW_RED_CI`, as `docs/release-process.md` allows; the
+  local gates in this run are the same ones.
 - **Not checked (no input):** `ornith-4`, `inkling2-gguf-q4` and
   `inkling2-nvfp4` are not installed on this machine, so their golden baselines
   are reported not checked, not re-measured. No model was fetched for a row.
