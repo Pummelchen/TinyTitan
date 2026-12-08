@@ -27,6 +27,13 @@ unchanged; this release makes its all-family claim true.
 - The three sidecars were extracted against their pins and are tensor-identical
   to the qualified ones: Qwen 4 333/333, Ornith 333/333, Inkling 422/422.
 - `tools/lint.sh`: 19/19, including the shell and shellcheck gates.
+- **CI:** the tagged commit's run was cancelled in the queue by GitHub's
+  hosted-runner capacity (https://github.com/Pummelchen/TinyTitan/actions/runs/48111840973); `aba5a63` was cancelled the same way. The
+  installer fix is verified by the local gates and the direct helper/sidecar
+  tests below; the last full green CI was `b4c8204` at 12:53Z
+  (https://github.com/Pummelchen/TinyTitan/actions/runs/48058463993). Published
+  over the cancelled run with `TINYTITAN_RELEASE_ALLOW_RED_CI`, as
+  `docs/release-process.md` requires.
 - **Not checked (no input):** `ornith-4`, `inkling2-gguf-q4` and
   `inkling2-nvfp4` are not installed on this machine; their golden baselines and
   live media runs are reported not checked, not re-measured. No model was
