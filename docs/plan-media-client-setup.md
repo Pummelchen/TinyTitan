@@ -128,6 +128,23 @@ source file's:
 All of it is native (ImageIO, AVFoundation, CoreGraphics); **ffmpeg is not a
 runtime dependency** and no media is staged outside the process's temp dir.
 
+### 2026-12-08 — result (commit ee4fb98)
+
+The corpus ran to completion on the Metal build: all 75 files decoded and
+answered. 62 named the exact file stem or a listed synonym; the rest named
+another prominent element of the same scene (`Street` for `car.jpg`, `Robin`
+for `bird.jpg`) or an action (`Typing`, `Pouring`) — model answers, not media
+failures. `tree.mp4` initially failed AVFoundation and now answers through the
+ffmpeg fallback. `api-feature-check --media --video --pdf` is 13/13 after the
+media refactor.
+
+Client evidence on the same image: **pi passes** (`Apples`); **Cline's 400 is
+fixed** (media a template leaves unmarked is appended and read); **Qwen Code
+stalls a single-sequence server** because it opens a streaming request and a
+second non-streaming one concurrently — the client shape is recorded on the
+wiki as a known gap. The remaining clients ship tested-config recipes but were
+not all exercised end-to-end in this pass.
+
 ## Client matrix (the 12 terminal agents on this Mac, 2026-12-07)
 
 | # | Client | Binary | Version | Attachment path |
@@ -223,6 +240,23 @@ source file's:
 
 All of it is native (ImageIO, AVFoundation, CoreGraphics); **ffmpeg is not a
 runtime dependency** and no media is staged outside the process's temp dir.
+
+### 2026-12-08 — result (commit ee4fb98)
+
+The corpus ran to completion on the Metal build: all 75 files decoded and
+answered. 62 named the exact file stem or a listed synonym; the rest named
+another prominent element of the same scene (`Street` for `car.jpg`, `Robin`
+for `bird.jpg`) or an action (`Typing`, `Pouring`) — model answers, not media
+failures. `tree.mp4` initially failed AVFoundation and now answers through the
+ffmpeg fallback. `api-feature-check --media --video --pdf` is 13/13 after the
+media refactor.
+
+Client evidence on the same image: **pi passes** (`Apples`); **Cline's 400 is
+fixed** (media a template leaves unmarked is appended and read); **Qwen Code
+stalls a single-sequence server** because it opens a streaming request and a
+second non-streaming one concurrently — the client shape is recorded on the
+wiki as a known gap. The remaining clients ship tested-config recipes but were
+not all exercised end-to-end in this pass.
 
 ## Client matrix (the 12 terminal agents on this Mac, 2026-12-07)
 
