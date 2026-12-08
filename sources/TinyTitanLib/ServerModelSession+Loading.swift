@@ -342,6 +342,15 @@ extension ServerModelSession {
         } else {
             videoEncoder = nil
         }
+        let visionAvailable =
+            factory.visionIsAvailable?(modelDirectory)
+            ?? (factory.encodeImage != nil)
+        if factory.encodeImage != nil, !visionAvailable {
+            ServerLog.diagnostic(
+                "TinyTitan vision sidecar missing in \(modelDirectory.path); "
+                    + "image, video and PDF input are refused. Add it with "
+                    + "tools/extract_qwen4_vision.py --output <install>/vision")
+        }
         let session = ServerModelSession(
             context: context,
             model: model,
@@ -361,8 +370,7 @@ extension ServerModelSession {
             prefillConfig: loadPlan.prefillConfiguration,
             encodeImage: mediaEncoder,
             imagePadToken: factory.imagePadToken ?? "<|image_pad|>",
-            visionAvailable: factory.visionIsAvailable?(modelDirectory)
-                ?? (factory.encodeImage != nil),
+            visionAvailable: visionAvailable,
             encodeVideo: videoEncoder,
             videoPadToken: factory.videoPadToken ?? "<|video_pad|>",
             expertCacheSlots: loadSlots,
