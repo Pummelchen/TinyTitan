@@ -14,17 +14,22 @@ public struct ServedModel: Sendable, Equatable {
     public let maximumContext: Int
     public let sampling: SamplingProfile
     package let reasoningProfile: ServerReasoningProfile
+    /// What this install accepts, resolved from its plugin when the catalog was
+    /// built. Listed by `GET /v1/models`.
+    package let capabilities: ModelCapabilities
 
     package init(
         id: String, displayName: String, maximumContext: Int,
         sampling: SamplingProfile,
-        reasoningProfile: ServerReasoningProfile
+        reasoningProfile: ServerReasoningProfile,
+        capabilities: ModelCapabilities
     ) {
         self.id = id
         self.displayName = displayName
         self.maximumContext = maximumContext
         self.sampling = sampling
         self.reasoningProfile = reasoningProfile
+        self.capabilities = capabilities
     }
 }
 

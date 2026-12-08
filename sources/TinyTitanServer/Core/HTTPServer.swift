@@ -7,7 +7,11 @@ import TinyTitanCore
 import TinyTitanLib
 
 public actor TinyTitanHTTPServer {
-    public static let maximumBodyBytes = 1_048_576
+    /// The default ceiling on one request body. Sixteen MiB because a media
+    /// request carries a base64 image, PDF or clip plus the client's prompt and
+    /// tool definitions: the 1 MiB default refused a Codex image turn with 413
+    /// before the model saw it (TT-151). `--max-request-mib` moves it.
+    public static let defaultMaximumBodyBytes = 16 * 1024 * 1024
 
     /// S1: close a connection that has been idle (no request in flight) for
     /// this long. Also used as the pipeline read timeout, bounding slowloris
@@ -97,7 +101,8 @@ public actor TinyTitanHTTPServer {
         group: MultiThreadedEventLoopGroup = .init(numberOfThreads: 1),
         router: (any ModelRouting)? = nil,
         coordinator: ServerCoordinator? = nil,
-        responseStore: ResponseStore? = nil
+        responseStore: ResponseStore? = nil,
+        maximumBodyBytes: Int = TinyTitanHTTPServer.defaultMaximumBodyBytes
     ) {
         self.group = group
         self.modelID = modelID
@@ -114,7 +119,11 @@ public actor TinyTitanHTTPServer {
         self.reasoningProfile = reasoningProfile
         self.router = router
         self.responseStore = responseStore ?? ResponseStore()
+        self.maximumBodyBytes = maximumBodyBytes
     }
+
+    /// The ceiling this server applies to one request body.
+    public nonisolated let maximumBodyBytes: Int
 
     public func start(port: Int) async throws -> Channel {
         let modelID = self.modelID
@@ -125,6 +134,7 @@ public actor TinyTitanHTTPServer {
         let router = self.router
         let childChannels = self.childChannels
         let responseStore = self.responseStore
+        let maximumBodyBytes = self.maximumBodyBytes
         let bootstrap = ServerBootstrap(group: group)
             .serverChannelOption(ChannelOptions.backlog, value: 16)
             .serverChannelOption(ChannelOptions.socketOption(.so_reuseaddr), value: 1)
@@ -144,7 +154,8 @@ public actor TinyTitanHTTPServer {
                             reasoningProfile: reasoningProfile,
                             router: router,
                             childChannels: childChannels,
-                            responseStore: responseStore))
+                            responseStore: responseStore,
+                            maximumBodyBytes: maximumBodyBytes))
                 }
             }
         // S29: so_reuseaddr belongs on the listening socket only, not on

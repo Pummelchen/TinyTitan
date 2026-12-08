@@ -1,0 +1,15 @@
+{
+  "language_models": {
+    "openai": {
+      "api_url": "http://127.0.0.1:8080/v1",
+      "available_models": [
+        {
+          "name": "qwen4-35b-a3b_4E16R",
+          "display_name": "Qwen 4 35B-A3B (TinyTitan)",
+          "max_tokens": 262144,
+          "max_output_tokens": 8192
+        }
+      ]
+    }
+  }
+}

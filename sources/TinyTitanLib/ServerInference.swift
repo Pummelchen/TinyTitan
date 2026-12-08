@@ -128,6 +128,10 @@ package protocol ServerInferenceBackend: Sendable {
     /// The backend's configured context window, used to validate
     /// max_tokens/max_completion_tokens against the session's maxContext (S11).
     var maximumContext: Int { get }
+    /// What this route can accept, as `GET /v1/models` reports it. The default
+    /// is the conservative answer: text with the window, no media. A backend
+    /// that knows its install's plugin overrides it.
+    var capabilities: ModelCapabilities { get }
     /// Sampling values used for whatever the request omits. A family whose
     /// model card differs from the house settings reports its own here, so a
     /// client that sends no temperature gets what the model was tuned for
@@ -161,6 +165,9 @@ extension ServerInferenceBackend {
         262_144
     }
     package var samplingDefaults: SamplingProfile { .house }
+    package var capabilities: ModelCapabilities {
+        .textOnly(contextWindow: maximumContext)
+    }
 }
 
 /// A backend that owns the model's residency and can release it on demand.

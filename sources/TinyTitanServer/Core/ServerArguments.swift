@@ -15,6 +15,10 @@ public struct ServerArguments: Equatable, Sendable {
     /// Whether `--max-context` was explicitly passed on the command line.
     public var maxContextExplicit = false
     public let queueLimit: Int
+    /// Ceiling on one request body. Media turns carry a base64 image, PDF or
+    /// clip beside the prompt and tools, so the 1 MiB default refused a real
+    /// client before the model saw it (TT-151, Codex 413).
+    public let maximumRequestBytes: Int
     /// Generations that may run at once through the batched engine. One is the
     /// historical single-generation server and the default; the excess still
     /// queues. Above one, each sequence holds its own KV cache and scratch, and
@@ -92,6 +96,7 @@ public struct ServerArguments: Equatable, Sendable {
         var maxContext = 262_144
         var maxContextWasSet = false
         var queueLimit = 4
+        var maximumRequestBytes = TinyTitanHTTPServer.defaultMaximumBodyBytes
         // One generation at a time unless the operator asks for more: the
         // batched path holds one KV cache and scratch buffer per sequence, so
         // the memory bill and the per-answer slowdown are opt-in, not a
@@ -190,6 +195,12 @@ public struct ServerArguments: Equatable, Sendable {
                     throw ServerArgumentError.invalid("--rope-scaling must be none or yarn")
                 }
                 ropeScalingMode = parsed
+            case "--max-request-mib":
+                guard let parsed = Int(value), (1...256).contains(parsed) else {
+                    throw ServerArgumentError.invalid(
+                        "--max-request-mib must be between 1 and 256")
+                }
+                maximumRequestBytes = parsed * 1024 * 1024
             case "--queue-limit":
                 guard let parsed = Int(value), (1...64).contains(parsed) else {
                     throw ServerArgumentError.invalid("--queue-limit must be between 1 and 64")
@@ -408,41 +419,15 @@ public struct ServerArguments: Equatable, Sendable {
             if !thinkingWasSet { thinkingMode = .on }
         }
         if let path = calibrationProfile {
-            do {
-                let profile = try CalibrationProfile.load(
-                    fileAt: URL(fileURLWithPath: path))
-                // The profile is evidence about one model; peeking the
-                // install's identity rejects a profile measured for a
-                // different checkpoint before its knobs are applied. A
-                // catalog server has no single model to bind to, so the
-                // check applies only when `--model` names one.
-                let identity: EngineModelMetadata? =
-                    try model.isEmpty
-                    ? nil
-                    : {
-                        let modelURL = URL(fileURLWithPath: model)
-                        return try EngineFactories.gpuFactory(directoryURL: modelURL)
-                            .metadata(modelURL)
-                    }()
-                let application = try profile.application(
-                    for: CalibrationProfile.currentMachine(),
-                    contextTokens: maxContext,
-                    modelID: identity?.modelID,
-                    family: identity?.family,
-                    weightBits: identity?.weightBits,
-                    explicitPrefillChunkTokens: prefillChunkTokens,
-                    explicitExpertCacheSlots: expertCacheSlots)
-                if prefillChunkTokens == nil {
-                    prefillChunkTokens = application.prefillChunkTokens
-                }
-                if expertCacheSlots == nil {
-                    expertCacheSlots = application.expertCacheSlots
-                }
-                calibrationLogLine = application.logLine
-            } catch {
-                throw ServerArgumentError.invalid(
-                    "--calibration-profile: \(error)")
-            }
+            let applied = try Self.calibrationApplication(
+                path: path,
+                model: model,
+                contextTokens: maxContext,
+                prefillChunkTokens: prefillChunkTokens,
+                expertCacheSlots: expertCacheSlots)
+            prefillChunkTokens = applied.prefillChunkTokens
+            expertCacheSlots = applied.expertCacheSlots
+            calibrationLogLine = applied.logLine
         }
         return ServerArguments(
             model: model,
@@ -453,6 +438,7 @@ public struct ServerArguments: Equatable, Sendable {
             maxContext: maxContext,
             maxContextExplicit: maxContextWasSet,
             queueLimit: queueLimit,
+            maximumRequestBytes: maximumRequestBytes,
             maxConcurrentSequences: maxConcurrentSequences,
             promptCacheMode: promptCacheMode,
             promptCacheMaximumEntries: promptCacheMaximumEntries,

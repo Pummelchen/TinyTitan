@@ -184,6 +184,59 @@ package struct ServerReasoningProfile: Sendable, Equatable {
 }
 
 package struct OpenAIModelList: Codable, Equatable, Sendable {
+    /// The modality triple a client reads to decide whether an attachment is
+    /// allowed at all (OpenRouter/vLLM's shape).
+    package struct Architecture: Codable, Equatable, Sendable {
+        package let modality: String
+        package let inputModalities: [String]
+        package let outputModalities: [String]
+
+        enum CodingKeys: String, CodingKey {
+            case modality
+            case inputModalities = "input_modalities"
+            case outputModalities = "output_modalities"
+        }
+
+        package init(inputModalities: [String]) {
+            self.modality = inputModalities.joined(separator: "+") + "->text"
+            self.inputModalities = inputModalities
+            self.outputModalities = ["text"]
+        }
+    }
+
+    /// The boolean capability row served beside the modalities. Clients that
+    /// do not read `architecture` read this (pi-model-discovery, OpenCode).
+    package struct Capabilities: Codable, Equatable, Sendable {
+        package let vision: Bool
+        package let video: Bool
+        package let pdf: Bool
+        package let tools: Bool
+        package let reasoning: Bool
+        package let streaming: Bool
+
+        package init(_ capabilities: ModelCapabilities) {
+            self.vision = capabilities.supportsVision
+            self.video = capabilities.supportsVideo
+            self.pdf = capabilities.supportsPDF
+            self.tools = capabilities.supportsTools
+            self.reasoning = capabilities.supportsReasoning
+            // Every chat route emits SSE; the -fast alias and the base id are
+            // the same engine.
+            self.streaming = true
+        }
+    }
+
+    /// llama.cpp's dialect, which some local-model clients still prefer.
+    package struct Meta: Codable, Equatable, Sendable {
+        package let nCtx: Int
+        package let multimodal: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case nCtx = "n_ctx"
+            case multimodal
+        }
+    }
+
     package struct Model: Codable, Equatable, Sendable {
         package let id: String
         package let object: String
@@ -191,17 +244,43 @@ package struct OpenAIModelList: Codable, Equatable, Sendable {
         /// fabricated epoch (S30).
         package let created: Int?
         package let ownedBy: String
+        /// The window the server accepts. `context_length` is the vLLM/Ollama
+        /// name, `max_model_len` vLLM's; both are emitted so either dialect
+        /// finds it.
+        package let contextLength: Int?
+        package let maxModelLen: Int?
+        package let architecture: Architecture?
+        package let capabilities: Capabilities?
+        package let meta: Meta?
+        /// The bare modality list, for clients that read it at the top level.
+        package let inputModalities: [String]?
 
         enum CodingKeys: String, CodingKey {
-            case id, object, created
+            case id, object, created, architecture, capabilities, meta
             case ownedBy = "owned_by"
+            case contextLength = "context_length"
+            case maxModelLen = "max_model_len"
+            case inputModalities = "input_modalities"
         }
 
-        package init(id: String, object: String, created: Int?, ownedBy: String) {
+        package init(
+            id: String, object: String, created: Int?, ownedBy: String,
+            capabilities: ModelCapabilities? = nil
+        ) {
             self.id = id
             self.object = object
             self.created = created
             self.ownedBy = ownedBy
+            self.contextLength = capabilities?.contextWindow
+            self.maxModelLen = capabilities?.contextWindow
+            self.architecture = capabilities.map {
+                Architecture(inputModalities: $0.inputModalities)
+            }
+            self.capabilities = capabilities.map { Capabilities($0) }
+            self.meta = capabilities.map {
+                Meta(nCtx: $0.contextWindow, multimodal: $0.isMultimodal)
+            }
+            self.inputModalities = capabilities?.inputModalities
         }
     }
 

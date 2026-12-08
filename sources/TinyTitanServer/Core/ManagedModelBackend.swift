@@ -48,6 +48,10 @@ public actor ManagedModelBackend: ServerInferenceBackend, ResidencyManaging, Pro
     /// Answered from configuration and the manifest, so they are valid before
     /// the first load and identical to what the eager path would report.
     public nonisolated let maximumContext: Int
+    /// What the install accepts, resolved from the plugin that claims it. The
+    /// listing answers from here before the first load, so a deferred model
+    /// does not advertise capabilities the install cannot honour.
+    package nonisolated let capabilities: ModelCapabilities
     /// The row a request that omits sampling gets. The runner plans fill it
     /// from their own catalog entry elsewhere; the wrapper answers the house
     /// row unless the caller names one.
@@ -79,6 +83,8 @@ public actor ManagedModelBackend: ServerInferenceBackend, ResidencyManaging, Pro
         self.facts = facts
         self.idleTimeout = idleTimeout
         self.maximumContext = plan.maxContext
+        self.capabilities = ModelCapabilities.resolveIfPossible(
+            directory: plan.modelDirectory, contextWindow: plan.maxContext)
         self.samplingDefaults = .house
         self.loader = { context in try await loader(plan, context) }
     }
@@ -87,6 +93,7 @@ public actor ManagedModelBackend: ServerInferenceBackend, ResidencyManaging, Pro
     package init(
         facts: ModelSessionFacts,
         maximumContext: Int,
+        capabilities: ModelCapabilities? = nil,
         samplingDefaults: SamplingProfile,
         idleTimeout: Duration?,
         loader:
@@ -96,6 +103,8 @@ public actor ManagedModelBackend: ServerInferenceBackend, ResidencyManaging, Pro
         self.facts = facts
         self.idleTimeout = idleTimeout
         self.maximumContext = maximumContext
+        self.capabilities =
+            capabilities ?? .textOnly(contextWindow: maximumContext)
         self.samplingDefaults = samplingDefaults
         self.loader = loader
     }

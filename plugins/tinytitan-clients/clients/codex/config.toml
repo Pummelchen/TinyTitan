@@ -1,0 +1,8 @@
+model = "qwen4-35b-a3b_4E16R"
+model_provider = "tinytitan"
+
+[model_providers.tinytitan]
+name = "TinyTitan"
+base_url = "http://127.0.0.1:8080/v1"
+wire_api = "responses"
+env_key = "TINYTITAN_API_KEY"

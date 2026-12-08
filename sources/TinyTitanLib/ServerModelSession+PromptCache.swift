@@ -131,9 +131,17 @@ extension ServerModelSession {
                 stats: stats,
                 promptTokens: encoded.count)
         }
+        let mediaStart = Date()
         let expanded = try await expandMedia(
             promptIDs: encoded, tokenizer: renderTokenizer,
             images: request.images, videos: request.videos)
+        if ProcessInfo.processInfo.environment["TINYTITAN_MEDIA_TRACE"] == "1" {
+            ServerLog.diagnostic(
+                String(
+                    format: "TinyTitan media expand encode_s=%.3f images=%d videos=%d",
+                    Date().timeIntervalSince(mediaStart),
+                    request.images.count, request.videos.count))
+        }
         guard expanded.ids.count < maxContext else {
             throw ServerRequestError.invalid(
                 message: "prompt exceeds the configured context",

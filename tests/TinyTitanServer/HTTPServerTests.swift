@@ -584,7 +584,7 @@ struct HTTPServerTests {
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = Data(
             repeating: 0x20,
-            count: TinyTitanHTTPServer.maximumBodyBytes + 4096)
+            count: TinyTitanHTTPServer.defaultMaximumBodyBytes + 4096)
         let (data, response) = try await URLSession.shared.data(for: request)
         #expect((response as? HTTPURLResponse)?.statusCode == 413)
         #expect(data.lossyUTF8String.contains("request_too_large"))

@@ -112,6 +112,22 @@ package actor ServerModelSession: ServerInferenceBackend, PromptTokenCounting, P
     /// How many sequences this session runs at once.
     package nonisolated let slots: Int
     let maxContext: Int
+
+    /// What this install can accept, as `GET /v1/models` reports it. Derived
+    /// from the encoders the plugin actually supplied and the sidecar the
+    /// install carries, so a route without a vision tower (or with an
+    /// incomplete one) reports text-only rather than claiming media it would
+    /// refuse at request time.
+    package nonisolated var capabilities: ModelCapabilities {
+        let vision = visionAvailable && encodeImage != nil
+        return ModelCapabilities(
+            contextWindow: maxContext,
+            supportsVision: vision,
+            supportsVideo: vision && encodeVideo != nil,
+            supportsPDF: vision,
+            supportsTools: true,
+            supportsReasoning: reasoningControl.supportedLevels.count > 1)
+    }
     package nonisolated let promptCacheMode: ServerPromptCacheMode
     let promptCacheDomain: ServerPromptCacheDomain
     var promptCache: ServerPromptCache

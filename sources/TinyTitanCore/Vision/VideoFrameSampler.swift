@@ -24,7 +24,8 @@ package enum VideoFrameSampler {
 
     package static func sample(
         video data: Data, fps: Double = 2,
-        minFrames: Int = 4, maxFrames: Int = 768
+        minFrames: Int = 4, maxFrames: Int = 768,
+        maxPixels: Int = VideoPreprocessor.defaultMaxPixels
     ) async throws -> Sampled {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("tinytitan-video-\(UUID().uuidString)")
@@ -37,6 +38,56 @@ package enum VideoFrameSampler {
         } catch {
             throw Failure.unreadable("cannot stage the video: \(error)")
         }
+        do {
+            return try await sampleFile(
+                file, fps: fps, minFrames: minFrames, maxFrames: maxFrames,
+                maxPixels: maxPixels)
+        } catch {
+            // AVFoundation refuses some containers/profiles it did not write
+            // ("Cannot Open", -11832). When ffmpeg is on PATH, transcode to a
+            // plain H.264 yuv420p MP4 and retry once; without it the original
+            // error is what the operator sees.
+            let repaired = directory.appendingPathComponent("clip-repaired.mp4")
+            guard transcodeWithFFmpeg(input: file, output: repaired) else {
+                throw error
+            }
+            FileHandle.standardError.write(
+                Data(
+                    ("TinyTitan video: AVFoundation could not read the clip; "
+                        + "using an ffmpeg-transcoded copy\n").utf8))
+            return try await sampleFile(
+                repaired, fps: fps, minFrames: minFrames, maxFrames: maxFrames,
+                maxPixels: maxPixels)
+        }
+    }
+
+    /// `ffmpeg -i in -c:v libx264 -pix_fmt yuv420p -an out`, run directly (no
+    /// shell). False when ffmpeg is missing or refused the input.
+    private static func transcodeWithFFmpeg(input: URL, output: URL) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = [
+            "ffmpeg", "-y", "-loglevel", "error", "-i", input.path,
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast",
+            "-an", output.path,
+        ]
+        // lint:allow-stdout ffmpeg's output is discarded, never forwarded.
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return false
+        }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
+            && FileManager.default.fileExists(atPath: output.path)
+    }
+
+    private static func sampleFile(
+        _ file: URL, fps: Double,
+        minFrames: Int, maxFrames: Int, maxPixels: Int
+    ) async throws -> Sampled {
         let asset = AVURLAsset(url: file)
         let duration: Double
         do {
@@ -62,6 +113,14 @@ package enum VideoFrameSampler {
             maxFrames, totalFrames)
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
+        // Decode each frame at up to twice its final per-frame target, never at
+        // the source resolution: a 4K clip sampled into a 32x32-per-frame grid
+        // would otherwise decode 3840x2160 for every frame. The floor and
+        // ceiling keep a supersample margin without allowing a 4K bitmap.
+        let perFramePixels = max(1, maxPixels / max(count, 1))
+        let edge = Int((Double(perFramePixels).squareRoot() * 2).rounded(.up))
+        let bounded = min(max(edge, 256), 2_048)
+        generator.maximumSize = CGSize(width: bounded, height: bounded)
         let tolerance = CMTime(seconds: 0.5 / sourceFPS, preferredTimescale: 600)
         generator.requestedTimeToleranceBefore = tolerance
         generator.requestedTimeToleranceAfter = tolerance

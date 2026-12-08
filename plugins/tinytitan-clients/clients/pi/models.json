@@ -1,0 +1,24 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "tinytitan": {
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "api": "openai-completions",
+      "apiKey": "tinytitan",
+      "models": [
+        {
+          "id": "qwen4-35b-a3b_4E16R",
+          "name": "Qwen 4 35B-A3B 4E-16R",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "contextWindow": 262144,
+          "maxTokens": 8192,
+          "thinkingLevelMap": {
+            "off": "off", "minimal": null, "low": "low",
+            "medium": null, "high": "high", "xhigh": "xhigh", "max": null
+          }
+        }
+      ]
+    }
+  }
+}

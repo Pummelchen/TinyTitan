@@ -147,12 +147,14 @@ package enum VisionTowerError: Error, CustomStringConvertible {
     case io(String)
     case missingTensor(String)
     case badGeometry(String)
+    case gpu(String)
 
     package var description: String {
         switch self {
         case .io(let message): message
         case .missingTensor(let name): "vision sidecar has no tensor \(name)"
         case .badGeometry(let message): "vision geometry: \(message)"
+        case .gpu(let message): "vision GPU: \(message)"
         }
     }
 }

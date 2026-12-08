@@ -176,7 +176,8 @@ do {
             ?? makePlan().reasoningProfile(
                 factory: EngineFactories.gpuFactory(directoryURL: modelURL)),
         router: router,
-        coordinator: coordinator)
+        coordinator: coordinator,
+        maximumBodyBytes: arguments.maximumRequestBytes)
     _ = try await server.start(port: arguments.port)
     let diskCache =
         facts.promptCacheMode == .off

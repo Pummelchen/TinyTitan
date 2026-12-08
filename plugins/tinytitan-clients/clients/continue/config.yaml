@@ -1,0 +1,13 @@
+name: tinytitan
+version: 0.0.1
+schema: v1
+models:
+  - name: Qwen 4 35B-A3B
+    provider: openai
+    model: qwen4-35b-a3b_4E16R
+    apiBase: http://127.0.0.1:8080/v1
+    apiKey: tinytitan
+    roles:
+      - chat
+      - edit
+      - apply

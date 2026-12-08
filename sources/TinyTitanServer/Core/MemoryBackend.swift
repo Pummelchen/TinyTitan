@@ -106,6 +106,7 @@ public actor MemoryBackend: ServerInferenceBackend, PromptTokenCounting, Residen
     }
 
     public nonisolated var maximumContext: Int { inner.maximumContext }
+    package nonisolated var capabilities: ModelCapabilities { inner.capabilities }
     public nonisolated var samplingDefaults: SamplingProfile { inner.samplingDefaults }
 
     /// Counts the request as the client sent it. The memory fragment and

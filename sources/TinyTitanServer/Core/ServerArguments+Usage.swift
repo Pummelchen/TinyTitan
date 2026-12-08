@@ -43,6 +43,11 @@ extension ServerArguments {
                                  \(ServerArguments.supportedYaRNContextRungsHelp)
                                  (default 1048576).
           --rope-scaling <mode>  Context scaling: none or yarn (default none).
+          --max-request-mib <MiB>
+                                 Request-body ceiling, 1...256 MiB (default 16).
+                                 A media turn carries a base64 image, PDF or
+                                 clip beside the prompt and tools; 1 MiB refused
+                                 a Codex image turn with 413 (TT-151).
           --queue-limit <count>  Maximum queued requests (default 4).
           --max-concurrent-sequences <count>
                                  Generations served at once: a power of two from 1

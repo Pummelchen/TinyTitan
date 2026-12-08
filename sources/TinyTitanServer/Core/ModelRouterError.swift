@@ -105,13 +105,16 @@ public actor ModelRouter: ServerInferenceBackend, ResidencyManaging, PromptToken
             let choice = try ReasoningFallback.choice(for: entry.kind, requested: requested)
             choices[entry.id] = choice
             entries[entry.id] = entry
+            let context = Self.context(for: entry, configured: maximumContext)
             servedList.append(
                 ServedModel(
                     id: entry.id,
                     displayName: entry.name,
-                    maximumContext: Self.context(for: entry, configured: maximumContext),
+                    maximumContext: context,
                     sampling: entry.sampling,
-                    reasoningProfile: Self.profile(for: entry, choice: choice)))
+                    reasoningProfile: Self.profile(for: entry, choice: choice),
+                    capabilities: .resolveIfPossible(
+                        directory: entry.path, contextWindow: context)))
         }
         for entry in catalog.entries {
             try register(entry, into: &served)
@@ -131,11 +134,14 @@ public actor ModelRouter: ServerInferenceBackend, ResidencyManaging, PromptToken
     public nonisolated func servedModel(named name: String) -> ServedModel? {
         if let exact = servedModels.first(where: { $0.id == name }) { return exact }
         if let entry = entries[name], let choice = choices[name] {
+            let context = Self.context(for: entry, configured: maximumContext)
             return ServedModel(
                 id: entry.id, displayName: entry.name,
-                maximumContext: Self.context(for: entry, configured: maximumContext),
+                maximumContext: context,
                 sampling: entry.sampling,
-                reasoningProfile: Self.profile(for: entry, choice: choice))
+                reasoningProfile: Self.profile(for: entry, choice: choice),
+                capabilities: .resolveIfPossible(
+                    directory: entry.path, contextWindow: context))
         }
         guard name.hasSuffix("-fast") else { return nil }
         let base = String(name.dropLast("-fast".count))

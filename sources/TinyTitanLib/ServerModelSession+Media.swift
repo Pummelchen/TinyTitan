@@ -106,30 +106,97 @@ extension ServerModelSession {
                 }
                 let video = encodedVideos[videoIndex]
                 videoIndex += 1
-                for group in 0..<video.groupCount {
-                    let timestamp = String(
-                        format: "<%.1f seconds>", video.timestamps[group])
-                    out.append(contentsOf: tokenizer.encode(timestamp, addBOS: false))
-                    out.append(startID)
-                    let rowBase = group * video.frameTokenCount * video.hiddenSize
-                    let rowEnd = rowBase + video.frameTokenCount * video.hiddenSize
-                    blocks.append(
-                        MediaEmbeddings.Block(
-                            startPosition: out.count, hiddenSize: video.hiddenSize,
-                            rows: Array(video.rows[rowBase..<rowEnd])))
-                    out.append(
-                        contentsOf: Array(
-                            repeating: videoPadID, count: video.frameTokenCount))
-                    out.append(endID)
-                }
+                appendVideoGroups(
+                    out: &out, blocks: &blocks, video: video,
+                    startID: startID, endID: endID, videoPadID: videoPadID,
+                    tokenizer: tokenizer)
             }
             index += 3
         }
-        guard imageIndex == images.count, videoIndex == videos.count else {
+        try appendUnmarkedMedia(
+            out: &out, blocks: &blocks,
+            images: encodedImages, imageIndex: &imageIndex,
+            videos: encodedVideos, videoIndex: &videoIndex,
+            startID: startID, endID: endID,
+            imagePadID: imagePadID, videoPadID: videoPadID,
+            tokenizer: tokenizer)
+        return (out, blocks.isEmpty ? nil : MediaEmbeddings(blocks: blocks))
+    }
+
+    /// One video's temporal groups: timestamp, wrapped pad block and rows.
+    private func appendVideoGroups(
+        out: inout [Int32], blocks: inout [MediaEmbeddings.Block],
+        video: EncodedVideo, startID: Int32, endID: Int32,
+        videoPadID: Int32, tokenizer: GFTokenizer
+    ) {
+        for group in 0..<video.groupCount {
+            let timestamp = String(
+                format: "<%.1f seconds>", video.timestamps[group])
+            out.append(contentsOf: tokenizer.encode(timestamp, addBOS: false))
+            out.append(startID)
+            let rowBase = group * video.frameTokenCount * video.hiddenSize
+            let rowEnd = rowBase + video.frameTokenCount * video.hiddenSize
+            blocks.append(
+                MediaEmbeddings.Block(
+                    startPosition: out.count, hiddenSize: video.hiddenSize,
+                    rows: Array(video.rows[rowBase..<rowEnd])))
+            out.append(
+                contentsOf: Array(
+                    repeating: videoPadID, count: video.frameTokenCount))
+            out.append(endID)
+        }
+    }
+
+    /// Media a client attached but the rendered template placed no marker for.
+    ///
+    /// Cline sends an attachment as an `image_url` part in a message the Qwen
+    /// template flattens to text, so the prompt has no placeholder to inject
+    /// at. Appending one at the end keeps the image the user attached visible;
+    /// a marker with no media is the opposite mismatch and stays an error.
+    private func appendUnmarkedMedia(
+        out: inout [Int32], blocks: inout [MediaEmbeddings.Block],
+        images: [EncodedMedia], imageIndex: inout Int,
+        videos: [EncodedVideo], videoIndex: inout Int,
+        startID: Int32?, endID: Int32?,
+        imagePadID: Int32?, videoPadID: Int32?,
+        tokenizer: GFTokenizer
+    ) throws {
+        guard imageIndex < images.count || videoIndex < videos.count else { return }
+        guard let startID, let endID else {
             throw ServerRequestError.invalid(
                 message: "prompt has fewer media placeholders than media",
                 param: "messages", code: "invalid_media")
         }
-        return (out, blocks.isEmpty ? nil : MediaEmbeddings(blocks: blocks))
+        while imageIndex < images.count {
+            guard let imagePadID else {
+                throw ServerRequestError.invalid(
+                    message: "the tokenizer has no image pad token",
+                    param: "messages", code: "invalid_media")
+            }
+            let image = images[imageIndex]
+            imageIndex += 1
+            out.append(startID)
+            blocks.append(
+                MediaEmbeddings.Block(
+                    startPosition: out.count,
+                    hiddenSize: image.hiddenSize, rows: image.rows))
+            out.append(
+                contentsOf: Array(repeating: imagePadID, count: image.tokenCount))
+            out.append(endID)
+        }
+        while videoIndex < videos.count {
+            guard let videoPadID else {
+                throw ServerRequestError.invalid(
+                    message: "the tokenizer has no video pad token",
+                    param: "messages", code: "invalid_media")
+            }
+            let video = videos[videoIndex]
+            videoIndex += 1
+            appendVideoGroups(
+                out: &out, blocks: &blocks, video: video,
+                startID: startID, endID: endID, videoPadID: videoPadID,
+                tokenizer: tokenizer)
+        }
     }
+
 }

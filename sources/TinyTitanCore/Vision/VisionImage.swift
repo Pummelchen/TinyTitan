@@ -21,11 +21,45 @@ package enum VisionImage {
     /// Decodes PNG/JPEG (anything ImageIO reads) to row-major RGB8, top-left
     /// origin, no EXIF rotation — the same orientation PIL's `Image.open`
     /// presents to the reference processor.
-    package static func decode(_ data: Data) throws -> RGB {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else {
+    ///
+    /// `maximumPixelSize` bounds a decode of a huge source: ImageIO then hands
+    /// back a thumbnail no larger than that edge instead of allocating the full
+    /// bitmap (a 100 MP photo would otherwise be a 400 MB RGBA buffer before the
+    /// processor ever sees it). Pass nil to decode at native size.
+    package static func decode(
+        _ data: Data, maximumPixelSize: Int? = nil
+    ) throws -> RGB {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
             throw VisionTowerError.io("image data is not a decodable image")
+        }
+        let image: CGImage
+        if let maximumPixelSize,
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)
+                as? [CFString: Any],
+            let sourceWidth = properties[kCGImagePropertyPixelWidth] as? Int,
+            let sourceHeight = properties[kCGImagePropertyPixelHeight] as? Int,
+            max(sourceWidth, sourceHeight) > maximumPixelSize
+        {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                // PIL's `Image.open` does not apply EXIF rotation, and the
+                // reference processor resizes the stored orientation.
+                kCGImageSourceCreateThumbnailWithTransform: false,
+                kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize,
+                kCGImageSourceShouldCacheImmediately: true,
+            ]
+            guard
+                let thumbnail = CGImageSourceCreateThumbnailAtIndex(
+                    source, 0, options as CFDictionary)
+            else {
+                throw VisionTowerError.io("image thumbnail decode failed")
+            }
+            image = thumbnail
+        } else {
+            guard let full = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                throw VisionTowerError.io("image data is not a decodable image")
+            }
+            image = full
         }
         let width = image.width
         let height = image.height
@@ -217,15 +251,40 @@ package enum VisionImage {
 
     /// Decode, smart-resize and patch in one call. `minPixels`/`maxPixels` are
     /// the checkpoint's `shortest_edge`/`longest_edge`.
+    /// Source dimensions from the container header, without decoding pixels.
+    package static func imageSize(_ data: Data) throws -> (width: Int, height: Int) {
+        if let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)
+                as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int,
+            width > 0, height > 0
+        {
+            return (width, height)
+        }
+        // A container ImageIO decodes but reports no dimensions for: fall back
+        // to the decode the pre-sizing path always did.
+        let decoded = try decode(data)
+        return (decoded.width, decoded.height)
+    }
+
     package static func patches(
         data: Data, config: VisionTowerConfig,
         minPixels: Int = 65_536, maxPixels: Int = 16_777_216
     ) throws -> (patches: [Float], grid: VisionPreprocessor.PatchGrid) {
-        let decoded = try decode(data)
+        let source = try imageSize(data)
         let factor = config.patchSize * config.spatialMergeSize
         let size = try smartResize(
-            height: decoded.height, width: decoded.width, factor: factor,
+            height: source.height, width: source.width, factor: factor,
             minPixels: minPixels, maxPixels: maxPixels)
+        // Decode at up to twice the target edge: enough to supersample a huge
+        // source, bounded so the full bitmap is never allocated. A source
+        // already within 2x is decoded at native size, so ordinary photos keep
+        // the exact reference path.
+        let decodeCap = min(
+            max(size.height, size.width) * 2,
+            max(source.height, source.width))
+        let decoded = try decode(data, maximumPixelSize: decodeCap)
         let resized = resizeBicubic(decoded, height: size.height, width: size.width)
         return try VisionPreprocessor.patches(
             rgb: resized.bytes, width: resized.width, height: resized.height,

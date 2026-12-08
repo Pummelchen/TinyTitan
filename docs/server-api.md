@@ -83,6 +83,36 @@ listing it would put two entries for one install in front of every client. One
 deviation worth knowing: a response to a `-fast` request reports the base id in
 its `model` field rather than the alias that was asked for.
 
+## What a route can accept
+
+`GET /v1/models` states what each install will actually honour, so a client does
+not guess (and a media request is not refused after it was sent):
+
+| Field | Meaning |
+| --- | --- |
+| `context_length`, `max_model_len` | the window the server accepts |
+| `architecture.input_modalities` | `text`, `image`, `video`, `pdf` as supported |
+| `architecture.modality` | e.g. `text+image+video+pdf->text` |
+| `capabilities.vision/.video/.pdf/.tools/.reasoning/.streaming` | booleans |
+| `meta.n_ctx`, `meta.multimodal` | llama.cpp's dialect |
+| `input_modalities` | the bare list, for clients that read it at the top level |
+
+The answer is the install's, not a table's: it comes from the plugin that claims
+the directory and from the vision sidecar actually present. An install without
+the sidecar reports `vision: false` and refuses image content by name.
+
+Media is decoded to the model's budget, not the file's resolution: an image is
+decoded at no more than twice its final target edge (ImageIO thumbnail), a PDF
+page is rendered at 512 px on the long edge (32 pages maximum), and a video frame
+is decoded within its share of the processor's pixel budget. A 48 MP photo and a
+4K clip therefore neither allocate their full bitmap nor feed the model more
+pixels than it uses.
+
+One request body is capped at 16 MiB by default (`--max-request-mib <1...256>`).
+That ceiling exists because a media turn carries the file as base64 beside the
+client's prompt and tool definitions; 1 MiB refused a real Codex image turn with
+`413 payload_too_large` (TT-151).
+
 ## What every protocol shares
 
 - **Text only.** Image, file, audio and document inputs are refused with the

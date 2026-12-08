@@ -1,0 +1,5 @@
+GOOSE_PROVIDER: openai
+GOOSE_MODEL: qwen4-35b-a3b_4E16R
+OPENAI_HOST: http://127.0.0.1:8080
+OPENAI_BASE_PATH: v1/chat/completions
+OPENAI_API_KEY: tinytitan

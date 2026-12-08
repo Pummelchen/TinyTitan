@@ -98,12 +98,14 @@ extension ServerHTTPHandler {
                         id: modelID,
                         object: "model",
                         created: nil,
-                        ownedBy: "tinytitan"),
+                        ownedBy: "tinytitan",
+                        capabilities: backend.capabilities),
                     .init(
                         id: modelID + "-fast",
                         object: "model",
                         created: nil,
-                        ownedBy: "tinytitan"),
+                        ownedBy: "tinytitan",
+                        capabilities: backend.capabilities),
                 ])
             writeCodable(context, status: .ok, response)
         case (.HEAD, "/health"), (.HEAD, "/v1/models"):
@@ -257,7 +259,8 @@ extension ServerHTTPHandler {
                 id: modelID, displayName: modelID,
                 maximumContext: backend.maximumContext,
                 sampling: backend.samplingDefaults,
-                reasoningProfile: reasoningProfile)
+                reasoningProfile: reasoningProfile,
+                capabilities: backend.capabilities)
         }
         guard let model = router.servedModel(named: name) else {
             throw ServerRequestError.unknownModel
@@ -307,7 +310,9 @@ extension ServerHTTPHandler {
             OpenAIModelList(
                 object: "list",
                 data: models.map {
-                    .init(id: $0.id, object: "model", created: nil, ownedBy: "tinytitan")
+                    .init(
+                        id: $0.id, object: "model", created: nil,
+                        ownedBy: "tinytitan", capabilities: $0.capabilities)
                 }))
     }
 
@@ -327,18 +332,21 @@ extension ServerHTTPHandler {
             return
         }
         let displayName: String
+        let capabilities: ModelCapabilities
         if let router {
             guard let model = router.servedModel(named: id) else {
                 writeRequestError(context, .unknownModel, status: .notFound, surface: surface)
                 return
             }
             displayName = model.displayName
+            capabilities = model.capabilities
         } else {
             guard id == modelID || id == modelID + "-fast" else {
                 writeRequestError(context, .unknownModel, status: .notFound, surface: surface)
                 return
             }
             displayName = id
+            capabilities = backend.capabilities
         }
         if anthropic {
             writeJSON(
@@ -348,7 +356,9 @@ extension ServerHTTPHandler {
         } else {
             writeCodable(
                 context, status: .ok,
-                OpenAIModelList.Model(id: id, object: "model", created: nil, ownedBy: "tinytitan"))
+                OpenAIModelList.Model(
+                    id: id, object: "model", created: nil, ownedBy: "tinytitan",
+                    capabilities: capabilities))
         }
     }
 
