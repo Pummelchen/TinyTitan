@@ -90,7 +90,7 @@ The tower's GEMMs and per-head attention now run through MetalPerformanceShaders
 (`TINYTITAN_VISION_SCALAR=1` pins it). The GPU path uploads each weight once and
 releases the Swift array, so it does not hold the 893 MB sidecar twice.
 
-Same image (`media_test/photos/apple.jpg`), same server flags
+Same image (`media_test/photos/e428db98.jpg` (the apple fixture)), same server flags
 (`--ram-budget 12G --max-context 32768 --reasoning off`), interleaved two rounds,
 one request each, answer `Apples` in every run:
 
@@ -203,7 +203,7 @@ The tower's GEMMs and per-head attention now run through MetalPerformanceShaders
 (`TINYTITAN_VISION_SCALAR=1` pins it). The GPU path uploads each weight once and
 releases the Swift array, so it does not hold the 893 MB sidecar twice.
 
-Same image (`media_test/photos/apple.jpg`), same server flags
+Same image (`media_test/photos/e428db98.jpg` (the apple fixture)), same server flags
 (`--ram-budget 12G --max-context 32768 --reasoning off`), interleaved two rounds,
 one request each, answer `Apples` in every run:
 

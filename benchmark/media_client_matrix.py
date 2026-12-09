@@ -79,6 +79,19 @@ PROMPTS = {
 }
 
 
+def corpus_subject(path: pathlib.Path) -> str:
+    """The subject a renamed fixture holds, from `media_test/manifest.json`.
+
+    Fixtures are named by CRC32 so the name cannot leak the answer; the
+    manifest is the only place the mapping lives.
+    """
+    manifest = pathlib.Path("media_test/manifest.json")
+    if manifest.exists():
+        table = json.loads(manifest.read_text())
+        return table.get(f"{path.parent.name}/{path.name}", path.stem)
+    return path.stem
+
+
 def media_kind(path: pathlib.Path) -> str:
     suffix = path.suffix.lower()
     if suffix in (".jpg", ".jpeg", ".png", ".webp"):
@@ -298,6 +311,10 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
         return (
             [
                 "codewhale",
+                # Codewhale resolves an @mention inside its workspace, not the
+                # process cwd: a path outside it is rebased and read fails.
+                "-C",
+                str(path.parent),
                 "--provider",
                 "openai",
                 "--model",
@@ -308,7 +325,7 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
                 "tinytitan",
                 "exec",
                 "--auto",
-                f"@{path} {prompt}",
+                f"@{path.name} {prompt}",
             ],
             {},
             None,
@@ -365,6 +382,11 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--out", default=".build/media-matrix")
+    parser.add_argument(
+        "--controls",
+        action="store_true",
+        help="run one neutral-named fixture per client as a name-leak control",
+    )
     parser.add_argument("--file", help="probe one file for one client and print the answer")
     parser.add_argument("--client", help="client for --file")
     options = parser.parse_args()
@@ -409,12 +431,24 @@ def main() -> int:
         print(f"exit={code}\n{out}")
         return 0 if code == 0 else 1
 
-    players = sorted(pathlib.Path("media_test").glob("*/*"))
-    if options.subjects:
+    # A control answers the question about a file whose name says nothing, so a
+    # pass can only come from the media. Without it a pass may just be the model
+    # reading its own prompt: asked for the subject of ".../apple.jpg" with no
+    # attachment at all, the model answers "Apple".
+    controls = options.controls
+    control_subject = {"photos": "apple", "pdf": "cat"}
+    players = sorted(
+        pathlib.Path("media_control").glob("*") if controls
+        else pathlib.Path("media_test").glob("*/*")
+    )
+    if options.subjects and not controls:
         wanted = {s.strip() for s in options.subjects.split(",")}
-        players = [p for p in players if p.stem in wanted]
+        players = [p for p in players if corpus_subject(p) in wanted]
     formats = {f.strip() for f in options.formats.split(",")}
-    players = [p for p in players if p.parent.name in formats]
+    if not controls:
+        players = [p for p in players if p.parent.name in formats]
+    if controls:
+        players = [p for p in players if p.suffix.lower() in (".jpg", ".jpeg", ".pdf")]
     if options.limit:
         by_format: dict[str, int] = {}
         kept = []
@@ -440,12 +474,18 @@ def main() -> int:
     rows = []
     for client in clients:
         for path in players:
-            if (client, path.parent.name, path.name) in done:
-                print(f"skip {client} {path.parent.name} {path.name} (already recorded)")
-                continue
             path = path.resolve()
             kind = media_kind(path)
             prompt = PROMPTS[kind]
+            fmt_name = "control" if controls else path.parent.name
+            subject = (
+                control_subject.get(kind, "apple")
+                if controls
+                else corpus_subject(path)
+            )
+            if (client, fmt_name, path.name) in done:
+                print(f"skip {client} {fmt_name} {path.name} (already recorded)")
+                continue
             started = time.time()
             if not client_supports(client, kind):
                 row = {
@@ -465,12 +505,12 @@ def main() -> int:
                 cmd, env, stdin = adapter(client, path, prompt)
                 code, out = run(cmd, env, stdin, options.timeout)
             answer = out.strip()[-400:]
-            ok = matches(path.stem, out) and code == 0
+            ok = matches(subject, out) and code == 0
             row = {
                 "client": client,
-                "format": path.parent.name,
+                "format": fmt_name,
                 "file": path.name,
-                "subject": path.stem,
+                "subject": subject,
                 "exit": code,
                 "pass": ok,
                 "seconds": round(time.time() - started, 1),

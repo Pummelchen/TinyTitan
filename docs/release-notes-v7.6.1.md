@@ -50,7 +50,7 @@ sizes without a client needing to pre-resize them.
 
 ## Performance
 
-Measured on this 24 GB M3, one photo (`media_test/photos/apple.jpg`), same server
+Measured on this 24 GB M3, one photo (`media_test/photos/e428db98.jpg` (the apple fixture)), same server
 flags (`--ram-budget 12G --max-context 32768 --reasoning off`), one request per
 arm, two interleaved rounds, answer `Apples` in every run:
 
