@@ -90,3 +90,4 @@ models/gguf/
 # run test binary both write it to the working directory.
 *.profraw
 *.profdata
+.aider*

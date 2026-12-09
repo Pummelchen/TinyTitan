@@ -50,6 +50,23 @@ ALIASES = {
 }
 
 
+def client_supports(client: str, media_format: str) -> bool:
+    """Whether this client has an attachment path for the format at all.
+
+    Video is an API surface in this release: none of the twelve terminal
+    agents accepts a video attachment, so a client x video row is recorded as
+    unsupported rather than as a failed model run. The API adapter still
+    exercises every video.
+    """
+    if client == "api":
+        return True
+    if media_format == "videos":
+        # No terminal client actually attaches a clip; OpenCode drops it before
+        # sending. Video remains an API surface.
+        return False
+    return True
+
+
 def matches(subject: str, answer: str) -> bool:
     text = answer.lower()
     return any(word in text for word in ALIASES.get(subject, [subject]))
@@ -197,6 +214,8 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
                 MODEL,
                 "-c",
                 "project_doc_max_bytes=0",
+                "--disable",
+                "apps",
                 "-c",
                 'model_reasoning_effort="none"',
                 prompt,
@@ -231,6 +250,9 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
             [
                 "qwen",
                 "-p",
+                "--bare",
+                "--approval-mode",
+                "yolo",
                 f"@{path} {prompt}",
                 "--auth-type",
                 "openai",
@@ -246,7 +268,8 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
         )
     if client == "cline":
         return (
-            ["cline", f"{prompt} @{path}", "-P", "openai-compatible", "-m", MODEL, "--json", "-y"],
+            ["cline", f"{prompt} @{path}", "-P", "openai-compatible", "-m", MODEL,
+             "--thinking", "none", "--compaction", "off", "--json", "-y"],
             {},
             None,
         )
@@ -265,7 +288,7 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
                 "--openai-api-key",
                 "tinytitan",
                 "--no-auto-commits",
-                "--yes",
+                "--yes-always",
                 str(path),
             ],
             {"OPENAI_API_KEY": "tinytitan"},
@@ -298,7 +321,7 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
                 "--config",
                 str(pathlib.Path.home() / ".continue/config.yaml"),
                 "--prompt",
-                f"@{path}",
+                str(path),
                 "--prompt",
                 prompt,
             ],
@@ -306,7 +329,19 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
             None,
         )
     if client == "crush":
-        return (["crush", "run", f"@{path} {prompt}"], {}, None)
+        return (
+            [
+                "crush",
+                "run",
+                "-m",
+                f"tinytitan/{MODEL}",
+                "-y",
+                "--quiet",
+                f"@{path} {prompt}",
+            ],
+            {},
+            None,
+        )
     if client == "openhands":
         env = {
             "LLM_MODEL": f"openai/{MODEL}",
@@ -394,6 +429,8 @@ def main() -> int:
     outdir.mkdir(parents=True, exist_ok=True)
     done: set[tuple[str, str, str]] = set()
     for existing in outdir.glob("*.jsonl"):
+        if existing.name == "results.jsonl":
+            continue
         for line in existing.read_text().splitlines():
             try:
                 row = json.loads(line)
@@ -407,8 +444,21 @@ def main() -> int:
                 print(f"skip {client} {path.parent.name} {path.name} (already recorded)")
                 continue
             path = path.resolve()
-            prompt = PROMPTS[media_kind(path)]
+            kind = media_kind(path)
+            prompt = PROMPTS[kind]
             started = time.time()
+            if not client_supports(client, kind):
+                row = {
+                    "client": client, "format": kind, "file": path.name,
+                    "subject": path.stem, "exit": 0, "pass": False,
+                    "unsupported": True,
+                    "answer": "client has no video attachment path; video is API-only",
+                    "seconds": 0.0,
+                }
+                rows.append(row)
+                print(f"SKIP {client:10s} {kind:6s} {path.name:15s} unsupported by client")
+                (outdir / f"{client}-{kind}.jsonl").open("a").write(json.dumps(row) + "\n")
+                continue
             if client == "api":
                 code, out = api_call(path, prompt, options.timeout)
             else:
