@@ -88,6 +88,31 @@ struct PDFMediaTests {
         #expect(validated.messages.first?.parts == [.image, .image, .image])
     }
 
+    @Test func aPDFInAnImageURLBecomesPageImages() throws {
+        // LiteLLM-backed clients (Aider) send a PDF as an `image_url` data URL.
+        let encoded = try pdf(pages: 2).base64EncodedString()
+        let request: [String: Any] = [
+            "model": "m",
+            "messages": [
+                [
+                    "role": "user",
+                    "content": [
+                        [
+                            "type": "image_url",
+                            "image_url": ["url": "data:application/pdf;base64,\(encoded)"],
+                        ]
+                    ],
+                ]
+            ],
+        ]
+        let decoded = try JSONDecoder().decode(
+            OpenAIChatRequest.self,
+            from: try JSONSerialization.data(withJSONObject: request))
+        let validated = try OpenAIRequestValidator.validate(decoded, modelID: "m")
+        #expect(validated.images.count == 2)
+        #expect(validated.messages.first?.parts == [.image, .image])
+    }
+
     @Test func aNestedFileImageBecomesAnImage() throws {
         // A 1x1 red PNG.
         let png =

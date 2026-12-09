@@ -260,9 +260,29 @@ extension OpenAIRequestValidator {
                         "image content part has no image_url",
                         "messages", "invalid_media")
                 }
-                images.append(
-                    try decodeDataURL(url, kind: "image", mimes: imageDataMIMEs))
-                if isPartsList { parts.append(.image) }
+                // LiteLLM-backed clients (Aider among them) send a PDF as an
+                // `image_url` data URL rather than a `file` part. Render its
+                // pages instead of refusing a document as a bad image.
+                if dataURLMIME(url) == "application/pdf" {
+                    let pdf = try decodeDataURL(
+                        url, kind: "PDF", mimes: ["application/pdf"],
+                        limit: maximumDocumentBytes)
+                    let pages: [Data]
+                    do {
+                        pages = try PDFPageRenderer.pageImages(data: pdf)
+                    } catch {
+                        throw invalid(
+                            "PDF input: \(error)", "messages", "invalid_media")
+                    }
+                    for page in pages {
+                        images.append(page)
+                        if isPartsList { parts.append(.image) }
+                    }
+                } else {
+                    images.append(
+                        try decodeDataURL(url, kind: "image", mimes: imageDataMIMEs))
+                    if isPartsList { parts.append(.image) }
+                }
             case "file", "input_file":
                 guard role != .system, role != .developer else {
                     throw invalid(
