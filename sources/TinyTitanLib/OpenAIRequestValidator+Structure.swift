@@ -274,7 +274,8 @@ extension OpenAIRequestValidator {
                         limit: maximumDocumentBytes)
                     let pages: [Data]
                     do {
-                        pages = try PDFPageRenderer.pageImages(data: pdf)
+                        pages = try PDFPageRenderer.pageImages(
+                            data: pdf, maxEdge: PDFPageRenderer.configuredMaxEdge())
                     } catch {
                         throw invalid(
                             "PDF input: \(error)", "messages", "invalid_media")
@@ -313,7 +314,8 @@ extension OpenAIRequestValidator {
                         limit: maximumDocumentBytes)
                     let pages: [Data]
                     do {
-                        pages = try PDFPageRenderer.pageImages(data: pdf)
+                        pages = try PDFPageRenderer.pageImages(
+                            data: pdf, maxEdge: PDFPageRenderer.configuredMaxEdge())
                     } catch {
                         throw invalid(
                             "PDF input: \(error)", "messages", "invalid_media")

@@ -3,12 +3,32 @@ import Foundation
 import ImageIO
 
 /// Renders PDF pages to images so the vision tower can read them. There is no
-/// native PDF tensor path: a page becomes a PNG image (default 512 px on the
-/// longest edge so CPU Accelerate vision encoding finishes in tens of seconds
-/// rather than minutes).
+/// native PDF tensor path: a page becomes a PNG raster.
 package enum PDFPageRenderer {
-    package static let defaultMaxEdge = 512
+    /// 1024, not 512: measured on a page whose only answer was 6-point text, a
+    /// 512-px raster made the model invent a value (`88472913`) while 1024 read
+    /// it correctly (`WALRUS-7`). The cost is real — 206 -> 766 prompt tokens
+    /// and 411 s -> 1321 s for that page — so `TINYTITAN_PDF_PAGE_EDGE=512`
+    /// restores the cheap raster for operators who prefer speed.
+    package static let defaultMaxEdge = 1024
     package static let defaultMaximumPages = 32
+
+    /// The page raster edge: `TINYTITAN_PDF_PAGE_EDGE` (512...2048) or 1024.
+    ///
+    /// 512 keeps the CPU tower in tens of seconds but turns a normal A4 page
+    /// into a thumbnail, so small print is unreadable to the model. Doubling
+    /// the edge quadruples the page's visual tokens (512 -> 1024 is ~176 ->
+    /// ~700 tokens per page) and the tower time with it, which is why this is
+    /// an operator choice and not a new default.
+    package static func configuredMaxEdge() -> Int {
+        guard
+            let raw = ProcessInfo.processInfo.environment["TINYTITAN_PDF_PAGE_EDGE"],
+            let value = Int(raw), (512...2048).contains(value)
+        else {
+            return defaultMaxEdge
+        }
+        return value
+    }
 
     package enum Failure: Error, CustomStringConvertible {
         case invalid(String)

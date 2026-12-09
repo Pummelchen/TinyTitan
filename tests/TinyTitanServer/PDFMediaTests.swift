@@ -34,7 +34,7 @@ struct PDFMediaTests {
         for page in pages {
             let source = try #require(CGImageSourceCreateWithData(page as CFData, nil))
             let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
-            #expect(max(image.width, image.height) == 512)
+            #expect(max(image.width, image.height) == PDFPageRenderer.defaultMaxEdge)
         }
     }
 
@@ -208,6 +208,27 @@ struct PDFMediaTests {
         #expect(throws: ServerRequestError.self) {
             try OpenAIRequestValidator.validate(decoded, modelID: "m")
         }
+    }
+
+    @Test func theDefaultPageRasterIsReadableAt1024() throws {
+        // Pinned because it is a quality decision, not a constant: 512 made the
+        // model invent small print (88472913 for a 6-point "WALRUS-7").
+        #expect(PDFPageRenderer.defaultMaxEdge == 1024)
+        let pages = try PDFPageRenderer.pageImages(data: try pdf(pages: 1))
+        let source = try #require(CGImageSourceCreateWithData(pages[0] as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(max(image.width, image.height) == 1024)
+    }
+
+    @Test func aPageCanBeRenderedAtAHigherEdge() throws {
+        // TINYTITAN_PDF_PAGE_EDGE must actually change the raster, or the
+        // small-print quality knob would be a no-op.
+        let pages = try PDFPageRenderer.pageImages(
+            data: try pdf(pages: 1), maxEdge: 1024)
+        let source = try #require(
+            CGImageSourceCreateWithData(pages[0] as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(max(image.width, image.height) == 1024)
     }
 
     @Test func anAnthropicDocumentBecomesPageImages() throws {

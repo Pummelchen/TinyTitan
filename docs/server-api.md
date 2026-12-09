@@ -103,10 +103,17 @@ the sidecar reports `vision: false` and refuses image content by name.
 
 Media is decoded to the model's budget, not the file's resolution: an image is
 decoded at no more than twice its final target edge (ImageIO thumbnail), a PDF
-page is rendered at 512 px on the long edge (32 pages maximum), and a video frame
-is decoded within its share of the processor's pixel budget. A 48 MP photo and a
-4K clip therefore neither allocate their full bitmap nor feed the model more
-pixels than it uses.
+page is rendered at 1024 px on the long edge (32 pages maximum), and a video
+frame is decoded within its share of the processor's pixel budget. A 48 MP photo
+and a 4K clip therefore neither allocate their full bitmap nor feed the model
+more pixels than it uses.
+
+The PDF raster edge is a quality/speed choice: `TINYTITAN_PDF_PAGE_EDGE`
+(512…2048, default 1024). At 512 a page is roughly a thumbnail and 6-point text
+is unreadable — measured on a page whose only answer was 6-point "WALRUS-7", the
+model invented `88472913`; at 1024 it read the code correctly, for 206 → 766
+prompt tokens and 411 s → 1321 s on that page. Set 512 for speed, 1536 for
+dense small print.
 
 One request body is capped at 16 MiB by default (`--max-request-mib <1...256>`).
 That ceiling exists because a media turn carries the file as base64 beside the
