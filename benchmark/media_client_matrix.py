@@ -311,10 +311,9 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
         return (
             [
                 "codewhale",
-                # Codewhale resolves an @mention inside its workspace, not the
-                # process cwd: a path outside it is rebased and read fails.
-                "-C",
-                str(path.parent),
+                # An @mention is rebased into the workspace and its read fails
+                # there; naming the absolute path in the prompt lets its
+                # read/view tool open the real file.
                 "--provider",
                 "openai",
                 "--model",
@@ -325,7 +324,7 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
                 "tinytitan",
                 "exec",
                 "--auto",
-                f"@{path.name} {prompt}",
+                f"Read the file {path} and answer: {prompt}",
             ],
             {},
             None,
@@ -335,11 +334,13 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
             [
                 "cn",
                 "-p",
+                "--auto",
                 "--config",
                 str(pathlib.Path.home() / ".continue/config.yaml"),
                 "--prompt",
                 str(path),
-                "--prompt",
+                # This build rejects `-p` without a positional prompt, and
+                # `--prompt` alone does not satisfy it.
                 prompt,
             ],
             {},
@@ -367,7 +368,16 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
             "OPENHANDS_SUPPRESS_BANNER": "1",
         }
         return (
-            ["openhands", "--headless", "--json", "-t", f"{prompt} The file is at {path}"],
+            [
+                "openhands",
+                "--headless",
+                "--json",
+                # Without this the CLI refuses to start: it wants settings
+                # configured, and the env block is the settings here.
+                "--override-with-envs",
+                "-t",
+                f"{prompt} The file is at {path}",
+            ],
             env,
             None,
         )
