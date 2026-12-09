@@ -151,7 +151,12 @@ extension OpenAIRequestValidator {
     static let maximumMediaBytes = 32 * 1024 * 1024
     static let maximumDocumentBytes = 64 * 1024 * 1024
 
-    static let imageDataMIMEs: Set<String> = ["image/png", "image/jpeg", "image/webp"]
+    /// GIF is accepted because `CGImageSource` decodes it (first frame for an
+    /// animation) and clients pass it through unchanged: Claude Code documents
+    /// GIF input, so refusing it made a client-side-valid turn fail here.
+    static let imageDataMIMEs: Set<String> = [
+        "image/png", "image/jpeg", "image/webp", "image/gif",
+    ]
 
     struct ExtractedContent {
         var content: String?

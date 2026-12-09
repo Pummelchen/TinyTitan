@@ -88,6 +88,31 @@ struct PDFMediaTests {
         #expect(validated.messages.first?.parts == [.image, .image, .image])
     }
 
+    @Test func aGIFImageIsAccepted() throws {
+        // 1x1 GIF: clients pass GIF through unchanged, and CGImageSource reads
+        // it, so the MIME whitelist must not be the thing that refuses it.
+        let gif = "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+        let request: [String: Any] = [
+            "model": "m",
+            "messages": [
+                [
+                    "role": "user",
+                    "content": [
+                        [
+                            "type": "image_url",
+                            "image_url": ["url": "data:image/gif;base64,\(gif)"],
+                        ]
+                    ],
+                ]
+            ],
+        ]
+        let decoded = try JSONDecoder().decode(
+            OpenAIChatRequest.self,
+            from: try JSONSerialization.data(withJSONObject: request))
+        let validated = try OpenAIRequestValidator.validate(decoded, modelID: "m")
+        #expect(validated.images.count == 1)
+    }
+
     @Test func aPDFInAnImageURLBecomesPageImages() throws {
         // LiteLLM-backed clients (Aider) send a PDF as an `image_url` data URL.
         let encoded = try pdf(pages: 2).base64EncodedString()
