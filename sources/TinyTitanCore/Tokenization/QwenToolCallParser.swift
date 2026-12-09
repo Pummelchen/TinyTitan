@@ -34,9 +34,11 @@ public struct QwenToolCallParser: Sendable {
         guard isValidFunctionName(name) else {
             throw ToolCallParserError.malformed
         }
-        guard allowedTools.contains(name) else {
-            throw ToolCallParserError.unknownTool(name)
-        }
+        // `allowedTools` constrains the grammar, but a name outside it is a
+        // call the client can see and refuse. Throwing here aborted a whole
+        // generated turn with a 500 (Goose, 2026-12-08); the client owns the
+        // tool policy, so the call is surfaced instead.
+        _ = allowedTools
 
         var arguments: [String: JSONValue] = [:]
         while !body.hasPrefix("</function>") {

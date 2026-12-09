@@ -59,6 +59,107 @@ struct PDFMediaTests {
         #expect(validated.messages.first?.parts == [.image, .image, .image])
     }
 
+    @Test func aNestedFilePartBecomesOneImagePerPage() throws {
+        // The shape OpenAI's Chat API (and OpenCode's AI SDK) uses:
+        // `{"type":"file","file":{"file_data":...}}`.
+        let encoded = try pdf(pages: 3).base64EncodedString()
+        let request: [String: Any] = [
+            "model": "m",
+            "messages": [
+                [
+                    "role": "user",
+                    "content": [
+                        [
+                            "type": "file",
+                            "file": [
+                                "filename": "pages.pdf",
+                                "file_data": "data:application/pdf;base64,\(encoded)",
+                            ],
+                        ]
+                    ],
+                ]
+            ],
+        ]
+        let decoded = try JSONDecoder().decode(
+            OpenAIChatRequest.self,
+            from: try JSONSerialization.data(withJSONObject: request))
+        let validated = try OpenAIRequestValidator.validate(decoded, modelID: "m")
+        #expect(validated.images.count == 3)
+        #expect(validated.messages.first?.parts == [.image, .image, .image])
+    }
+
+    @Test func aNestedFileImageBecomesAnImage() throws {
+        // A 1x1 red PNG.
+        let png =
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        let request: [String: Any] = [
+            "model": "m",
+            "messages": [
+                [
+                    "role": "user",
+                    "content": [
+                        [
+                            "type": "file",
+                            "file": ["file_data": "data:image/png;base64,\(png)"],
+                        ]
+                    ],
+                ]
+            ],
+        ]
+        let decoded = try JSONDecoder().decode(
+            OpenAIChatRequest.self,
+            from: try JSONSerialization.data(withJSONObject: request))
+        let validated = try OpenAIRequestValidator.validate(decoded, modelID: "m")
+        #expect(validated.images.count == 1)
+        #expect(validated.videos.isEmpty)
+    }
+
+    @Test func aNestedFileVideoBecomesAVideo() throws {
+        let request: [String: Any] = [
+            "model": "m",
+            "messages": [
+                [
+                    "role": "user",
+                    "content": [
+                        [
+                            "type": "file",
+                            "file": ["file_data": "data:video/mp4;base64,AAAA"],
+                        ]
+                    ],
+                ]
+            ],
+        ]
+        let decoded = try JSONDecoder().decode(
+            OpenAIChatRequest.self,
+            from: try JSONSerialization.data(withJSONObject: request))
+        let validated = try OpenAIRequestValidator.validate(decoded, modelID: "m")
+        #expect(validated.videos.count == 1)
+        #expect(validated.messages.first?.parts == [.video])
+    }
+
+    @Test func aNestedFileWithAnUnknownMediaTypeIsRefused() throws {
+        let request: [String: Any] = [
+            "model": "m",
+            "messages": [
+                [
+                    "role": "user",
+                    "content": [
+                        [
+                            "type": "file",
+                            "file": ["file_data": "data:application/zip;base64,AAAA"],
+                        ]
+                    ],
+                ]
+            ],
+        ]
+        let decoded = try JSONDecoder().decode(
+            OpenAIChatRequest.self,
+            from: try JSONSerialization.data(withJSONObject: request))
+        #expect(throws: ServerRequestError.self) {
+            try OpenAIRequestValidator.validate(decoded, modelID: "m")
+        }
+    }
+
     @Test func anAnthropicDocumentBecomesPageImages() throws {
         let encoded = try pdf(pages: 1).base64EncodedString()
         let json = """

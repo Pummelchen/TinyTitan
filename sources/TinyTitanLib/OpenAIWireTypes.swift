@@ -39,6 +39,26 @@ package struct OpenAIImageURL: Codable, Equatable, Sendable {
     }
 }
 
+/// The nested object OpenAI's Chat Completions uses for a `file` part:
+/// `{"type":"file","file":{"filename":...,"file_data":"data:..."}}`.
+package struct OpenAIFilePayload: Codable, Equatable, Sendable {
+    package let filename: String?
+    package let fileData: String?
+    package let fileID: String?
+
+    enum CodingKeys: String, CodingKey {
+        case filename
+        case fileData = "file_data"
+        case fileID = "file_id"
+    }
+
+    package init(filename: String? = nil, fileData: String? = nil, fileID: String? = nil) {
+        self.filename = filename
+        self.fileData = fileData
+        self.fileID = fileID
+    }
+}
+
 package struct OpenAITextPart: Codable, Equatable, Sendable {
     package let type: String
     package let text: String?
@@ -50,9 +70,11 @@ package struct OpenAITextPart: Codable, Equatable, Sendable {
     package let fileData: String?
     package let filename: String?
     package let fileID: String?
+    /// The nested form (`file` part) OpenCode and the OpenAI SDKs send.
+    package let file: OpenAIFilePayload?
 
     enum CodingKeys: String, CodingKey {
-        case type, text, filename
+        case type, text, filename, file
         case imageURL = "image_url"
         case videoURL = "video_url"
         case fileData = "file_data"
@@ -62,7 +84,8 @@ package struct OpenAITextPart: Codable, Equatable, Sendable {
     package init(
         type: String, text: String? = nil,
         imageURL: OpenAIImageURL? = nil, videoURL: OpenAIImageURL? = nil,
-        fileData: String? = nil, filename: String? = nil, fileID: String? = nil
+        fileData: String? = nil, filename: String? = nil, fileID: String? = nil,
+        file: OpenAIFilePayload? = nil
     ) {
         self.type = type
         self.text = text
@@ -71,6 +94,7 @@ package struct OpenAITextPart: Codable, Equatable, Sendable {
         self.fileData = fileData
         self.filename = filename
         self.fileID = fileID
+        self.file = file
     }
 }
 

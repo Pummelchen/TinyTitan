@@ -231,6 +231,14 @@ struct OpenAIValidationTests {
         let signedMinimum = String(Int64.min)
         let signedMaximum = String(Int64.max)
         let unsignedMaximum = String(UInt64.max)
+        // A name outside the request's tool list is a call the client can see
+        // and refuse; it must not abort the generated turn with a 500.
+        let unknown = try QwenToolCallParser().parse(
+            "\n<function=not_offered>\n<parameter=x>\n1\n</parameter>\n</function>\n",
+            allowedTools: ["lookup"],
+            id: "call_0123456789abcdef01234569")
+        #expect(unknown.name == "not_offered")
+        #expect(unknown.arguments.objectValue?["x"] == .integer(1))
         let edges = try QwenToolCallParser().parse(
             "\n<function=lookup>\n<parameter=minimum>\n\(signedMinimum)\n</parameter>\n"
                 + "<parameter=maximum>\n\(signedMaximum)\n</parameter>\n"

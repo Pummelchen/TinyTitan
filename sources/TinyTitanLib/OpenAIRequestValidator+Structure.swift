@@ -164,6 +164,16 @@ extension OpenAIRequestValidator {
     /// fetched: the server is loopback and has no policy for outbound requests,
     /// so a client must send the bytes (the OpenAI and Anthropic SDKs base64 an
     /// attached file by default).
+    /// The MIME of a `data:` URL, before the payload. Nil when the URL is not a
+    /// data URL or carries no type.
+    static func dataURLMIME(_ url: String) -> String? {
+        guard url.hasPrefix("data:"), let comma = url.firstIndex(of: ",") else {
+            return nil
+        }
+        let header = url[url.index(url.startIndex, offsetBy: 5)..<comma]
+        return header.split(separator: ";").first.map { $0.lowercased() }
+    }
+
     static func decodeDataURL(
         _ url: String, kind: String, mimes: Set<String>,
         limit: Int = maximumMediaBytes
@@ -259,27 +269,50 @@ extension OpenAIRequestValidator {
                         "system guidance cannot contain documents",
                         "messages", "invalid_message")
                 }
-                guard part.fileID == nil else {
+                // OpenAI's Chat shape nests the payload:
+                // `{"type":"file","file":{"file_data":...,"file_id":...}}`;
+                // the Responses shape puts `file_data` at the top. Accept both.
+                let fileID = part.file?.fileID ?? part.fileID
+                guard fileID == nil else {
                     throw ServerRequestError.unsupportedOperation(
                         "file_id input is not supported; send file_data as a base64 data: URL")
                 }
-                guard let fileData = part.fileData else {
+                guard let fileData = part.file?.fileData ?? part.fileData else {
                     throw invalid(
                         "file content part has no file_data", "messages", "invalid_media")
                 }
-                let pdf = try decodeDataURL(
-                    fileData, kind: "PDF", mimes: ["application/pdf"],
-                    limit: maximumDocumentBytes)
-                let pages: [Data]
-                do {
-                    pages = try PDFPageRenderer.pageImages(data: pdf)
-                } catch {
-                    throw invalid(
-                        "PDF input: \(error)", "messages", "invalid_media")
-                }
-                for page in pages {
-                    images.append(page)
+                let mime = dataURLMIME(fileData) ?? ""
+                if mime == "application/pdf" {
+                    let pdf = try decodeDataURL(
+                        fileData, kind: "PDF", mimes: ["application/pdf"],
+                        limit: maximumDocumentBytes)
+                    let pages: [Data]
+                    do {
+                        pages = try PDFPageRenderer.pageImages(data: pdf)
+                    } catch {
+                        throw invalid(
+                            "PDF input: \(error)", "messages", "invalid_media")
+                    }
+                    for page in pages {
+                        images.append(page)
+                        if isPartsList { parts.append(.image) }
+                    }
+                } else if mime.hasPrefix("image/") {
+                    // AI SDK clients attach stills as `file` rather than
+                    // `image_url`.
+                    images.append(
+                        try decodeDataURL(fileData, kind: "image", mimes: imageDataMIMEs))
                     if isPartsList { parts.append(.image) }
+                } else if mime.hasPrefix("video/") {
+                    videos.append(
+                        try decodeDataURL(
+                            fileData, kind: "video", mimes: ["video/mp4"],
+                            limit: maximumDocumentBytes))
+                    if isPartsList { parts.append(.video) }
+                } else {
+                    throw invalid(
+                        "unsupported file media type \(mime.isEmpty ? "unknown" : mime)",
+                        "messages", "invalid_media")
                 }
             case "video_url", "input_video":
                 guard role != .system, role != .developer else {
