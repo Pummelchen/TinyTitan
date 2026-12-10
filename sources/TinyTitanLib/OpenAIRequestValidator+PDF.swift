@@ -5,7 +5,7 @@ extension OpenAIRequestValidator {
     static func appendPDFPages(
         from dataURL: String,
         images: inout [Data],
-        parts: inout [GFTokenizer.MessagePart],
+        parts: inout [GFTokenizer.ContentPart],
         isPartsList: Bool
     ) throws {
         let pdf = try decodeDataURL(
