@@ -87,7 +87,7 @@ def corpus_subject(path: pathlib.Path) -> str:
     """
     manifest = pathlib.Path("media_test/manifest.json")
     if manifest.exists():
-        table = json.loads(manifest.read_text())
+        table = json.loads(manifest.read_text(encoding="utf-8"))
         return table.get(f"{path.parent.name}/{path.name}", path.stem)
     return path.stem
 
@@ -281,8 +281,20 @@ def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], di
         )
     if client == "cline":
         return (
-            ["cline", f"{prompt} @{path}", "-P", "openai-compatible", "-m", MODEL,
-             "--thinking", "none", "--compaction", "off", "--json", "-y"],
+            [
+                "cline",
+                f"{prompt} @{path}",
+                "-P",
+                "openai-compatible",
+                "-m",
+                MODEL,
+                "--thinking",
+                "none",
+                "--compaction",
+                "off",
+                "--json",
+                "-y",
+            ],
             {},
             None,
         )
@@ -448,7 +460,8 @@ def main() -> int:
     controls = options.controls
     control_subject = {"photos": "apple", "pdf": "cat"}
     players = sorted(
-        pathlib.Path("media_control").glob("*") if controls
+        pathlib.Path("media_control").glob("*")
+        if controls
         else pathlib.Path("media_test").glob("*/*")
     )
     if options.subjects and not controls:
@@ -488,19 +501,19 @@ def main() -> int:
             kind = media_kind(path)
             prompt = PROMPTS[kind]
             fmt_name = "control" if controls else path.parent.name
-            subject = (
-                control_subject.get(kind, "apple")
-                if controls
-                else corpus_subject(path)
-            )
+            subject = control_subject.get(kind, "apple") if controls else corpus_subject(path)
             if (client, fmt_name, path.name) in done:
                 print(f"skip {client} {fmt_name} {path.name} (already recorded)")
                 continue
             started = time.time()
             if not client_supports(client, kind):
                 row = {
-                    "client": client, "format": kind, "file": path.name,
-                    "subject": path.stem, "exit": 0, "pass": False,
+                    "client": client,
+                    "format": kind,
+                    "file": path.name,
+                    "subject": path.stem,
+                    "exit": 0,
+                    "pass": False,
                     "unsupported": True,
                     "answer": "client has no video attachment path; video is API-only",
                     "seconds": 0.0,

@@ -269,21 +269,8 @@ extension OpenAIRequestValidator {
                 // `image_url` data URL rather than a `file` part. Render its
                 // pages instead of refusing a document as a bad image.
                 if dataURLMIME(url) == "application/pdf" {
-                    let pdf = try decodeDataURL(
-                        url, kind: "PDF", mimes: ["application/pdf"],
-                        limit: maximumDocumentBytes)
-                    let pages: [Data]
-                    do {
-                        pages = try PDFPageRenderer.pageImages(
-                            data: pdf, maxEdge: PDFPageRenderer.configuredMaxEdge())
-                    } catch {
-                        throw invalid(
-                            "PDF input: \(error)", "messages", "invalid_media")
-                    }
-                    for page in pages {
-                        images.append(page)
-                        if isPartsList { parts.append(.image) }
-                    }
+                    try appendPDFPages(
+                        from: url, images: &images, parts: &parts, isPartsList: isPartsList)
                 } else {
                     images.append(
                         try decodeDataURL(url, kind: "image", mimes: imageDataMIMEs))
@@ -309,21 +296,8 @@ extension OpenAIRequestValidator {
                 }
                 let mime = dataURLMIME(fileData) ?? ""
                 if mime == "application/pdf" {
-                    let pdf = try decodeDataURL(
-                        fileData, kind: "PDF", mimes: ["application/pdf"],
-                        limit: maximumDocumentBytes)
-                    let pages: [Data]
-                    do {
-                        pages = try PDFPageRenderer.pageImages(
-                            data: pdf, maxEdge: PDFPageRenderer.configuredMaxEdge())
-                    } catch {
-                        throw invalid(
-                            "PDF input: \(error)", "messages", "invalid_media")
-                    }
-                    for page in pages {
-                        images.append(page)
-                        if isPartsList { parts.append(.image) }
-                    }
+                    try appendPDFPages(
+                        from: fileData, images: &images, parts: &parts, isPartsList: isPartsList)
                 } else if mime.hasPrefix("image/") {
                     // AI SDK clients attach stills as `file` rather than
                     // `image_url`.
