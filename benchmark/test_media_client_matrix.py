@@ -68,6 +68,10 @@ class MediaClientMatrix(unittest.TestCase):
         self.addCleanup(os.chdir, previous)
         self.addCleanup(setattr, harness, "run", harness.run)
         harness.run = lambda cmd, env=None, stdin=None, timeout=600: (0, "apple")
+        # RUN_CWD is resolved when the module is imported, so it would point
+        # into this checkout; the scratch tree belongs in the temp tree.
+        self.addCleanup(setattr, harness, "RUN_CWD", harness.RUN_CWD)
+        harness.RUN_CWD = self.root / ".build" / "media-run"
 
     def drive(self, *args: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
