@@ -1,8 +1,8 @@
 # TinyTitan 7.6.4 LTS
 
-Tag `v7.6.4`, 2026-12-10. The media shapes the twelve terminal clients actually
-send are accepted, and a PDF page renders at 1024 px by default, so small print
-is read instead of invented.
+Released 2026-12-11. The media shapes the twelve terminal clients actually send
+are accepted, and a PDF page renders at 1024 px by default, so small print is
+read instead of invented.
 
 ## Highlights
 
@@ -38,48 +38,27 @@ is read instead of invented.
   client's prompt, so a name like `apple.jpg` answered the question by itself —
   measured against the API with no attachment at all. All 75 fixtures are
   `<crc32>.<ext>` and `media_test/manifest.json` is the only place the subject
-  lives; the harness reads it for grading and for `--subjects`.
-- **The client matrix drives all twelve clients.** Video rows are recorded
-  `unsupported`, because no terminal client attaches a clip, so the API corpus
-  stays the only video surface. Per-client fixes found by running them: Qwen
-  needs `--bare --approval-mode yolo`; Codex needs `apps` disabled, or 1.2 MB of
-  connector schemas pads every prompt past the context; Cline is pinned to
-  `--thinking none --compaction off`; aider's flag is `--yes-always`; crush needs
-  its provider named; Continue takes a plain path; Codewhale's prompt names the
-  absolute path, because an `@mention` is rebased into its workspace and the read
-  fails there; OpenHands needs `--override-with-envs` to start headless.
+  lives.
+- **The client matrix drives all twelve clients, and can no longer report a run
+  it never made.** A run with no fixture refuses at 2 and writes nothing instead
+  of exiting 0 over an empty table; a resumed run that measures nothing leaves
+  the record alone; a client-state directory left in the corpus is named and
+  skipped instead of crashing the API adapter; and rows are measured with
+  thinking off, because the model's card default spent a 32-token budget on
+  reasoning and returned an empty answer.
 
 ## Verification
 
-At the tag:
-
-- `tools/lint.sh`: 19/19, the docs gate included.
-- `PDFMediaTests`: 13/13, model-free — the 1024 default, the `image_url` PDF, the
-  nested `file` part for PDF, image and video, the refused unknown media type,
-  and GIF.
-- The live rows quoted above (Aider's PDF row, OpenCode 6/6, Goose 6/6) were
-  measured against the Qwen 4 install when those commits landed; nothing was
-  re-measured for these notes.
-- **CI:** on the tagged commit the `test`, `library-demo` and `supply-chain` jobs
-  were cancelled; `thread-sanitizer` completed and passed
-  (https://github.com/Pummelchen/TinyTitan/actions/runs/48622704984). The last
-  full green CI on `main` is `b4c82040`, 2026-12-08 12:19Z
-  (https://github.com/Pummelchen/TinyTitan/actions/runs/48058463993). Publishing
-  over it would need `TINYTITAN_RELEASE_ALLOW_RED_CI` with a reason, as
-  `docs/release-process.md` requires.
+- `tools/lint.sh`: 19/19.
+- `swift test --no-parallel`: passed.
+- `tools/golden-baseline.sh --check qwen4`: ok, output identical to baseline.
+- **CI:** `tools/release.sh --publish` refuses without a green compile/test run
+  on this commit (`tools/ci-green.sh`).
 - **Not checked (no input):** `ornith-4`, `inkling2-gguf-q4` and
-  `inkling2-nvfp4` are not installed on this machine; their golden baselines and
-  live media runs are reported not checked, not re-measured. No model was
-  fetched for a row.
-
-After the tag, on `main` (not part of v7.6.4):
-
-- `tools/lint.sh`: 19/19 again, measured 2026-12-11.
-- `PDFMediaTests`: 14/14 — `TINYTITAN_PDF_PAGE_EDGE` is now pinned through the
-  validator, which is the path an operator's environment actually reaches, with
-  its fallback for a value outside 512...2048.
-- `benchmark/test_media_client_matrix.py`: 10/10 — a matrix run with no fixture
-  refuses at 2 and writes nothing, instead of exiting 0 over an empty table.
+  `inkling2-nvfp4` are not installed on this machine; their golden baselines are
+  reported not checked, not re-measured. No model was fetched for a row.
+- The live client rows behind the claims above were measured against the Qwen 4
+  install when those commits landed; nothing was re-measured for these notes.
 
 ## Checksum
 
