@@ -641,12 +641,31 @@ class ChecksumLoggingTests(unittest.TestCase):
             encoding="utf-8",
         )
         repack.chmod(0o755)
+        # The vision sidecar is extracted by a Python this test must stand in
+        # for: without it the installer resolves a real interpreter and fetches
+        # the tower from Hugging Face inside a unit test.
+        fake_python = root / "python"
+        fake_python.write_text(
+            "#!/bin/sh\n"
+            'case "$1" in -c) exit 0 ;; esac\n'
+            'out=""\n'
+            "while [ $# -gt 0 ]; do\n"
+            '  case "$1" in --output) shift; out="$1" ;; esac\n'
+            "  shift\n"
+            "done\n"
+            'mkdir -p "$out"\n'
+            'printf \'{"version":1}\' > "$out/vision_manifest.json"\n'
+            'printf "vision-weights" > "$out/vision_weights.safetensors"\n',
+            encoding="utf-8",
+        )
+        fake_python.chmod(0o755)
 
         env = dict(
             os.environ,
             TINYTITAN_WORK_DIR=str(work),
             TINYTITAN_MODELS_DIR=str(models),
             TINYTITAN_BIN_DIR=str(bin_dir),
+            TINYTITAN_PYTHON=str(fake_python),
             TINYTITAN_SKIP_DISK_CHECK="1",
         )
         result = subprocess.run(
@@ -676,6 +695,13 @@ class ChecksumLoggingTests(unittest.TestCase):
             "inkling-2-mini_NVFP4/tokenizer/tokenizer.json": (
                 install_dir / "tokenizer/tokenizer.json"
             ).read_bytes(),
+            # The vision sidecar is part of the install, so it is logged too.
+            "inkling-2-mini_NVFP4/vision/vision_manifest.json": (
+                install_dir / "vision" / "vision_manifest.json"
+            ).read_bytes(),
+            "inkling-2-mini_NVFP4/vision/vision_weights.safetensors": (
+                install_dir / "vision" / "vision_weights.safetensors"
+            ).read_bytes(),
         }
         self.assertEqual({r[4] for r in rows}, set(expected_rel.keys()))
         for stamp, stage, digest, size, name in rows:
@@ -696,7 +722,8 @@ class ChecksumLoggingTests(unittest.TestCase):
         fake_python.write_text(
             "#!/bin/sh\n"
             'case "$1" in -c) exit 0 ;; esac\n'
-            f'printf "%s\\n" "$@" > "{argv_log}"\n'
+            f'printf "%s\\n" "--- invocation" >> "{argv_log}"\n'
+            f'printf "%s\\n" "$@" >> "{argv_log}"\n'
             'out=""\n'
             'cksum=""\n'
             "while [ $# -gt 0 ]; do\n"
@@ -706,6 +733,10 @@ class ChecksumLoggingTests(unittest.TestCase):
             "  esac\n"
             "  shift\n"
             "done\n"
+            # The vision extractor is called without --checksum-log; this
+            # stand-in is the converter only, so that call fails and the
+            # install warns and stays text-only.
+            '[ -n "$cksum" ] || exit 1\n'
             'mkdir -p "$out" "$(dirname "$cksum")"\n'
             'printf "{}" > "$out/model.safetensors.index.json"\n'
             'printf "2026-11-29T00:00:00Z\\tINPUT\\t%064d\\t10\\tconfig.json\\n" 0 >> "$cksum"\n',
@@ -745,7 +776,15 @@ class ChecksumLoggingTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
         expected_log = models / ".checksums" / "ornith-1.5_35B_A3B_4Bit.checksums.log"
-        args = argv_log.read_text(encoding="utf-8").splitlines()
+        # Two Python invocations reach the stand-in: the converter and the
+        # vision extractor. The converter is the one that must log checksums.
+        blocks = [
+            block.splitlines()
+            for block in argv_log.read_text(encoding="utf-8").split("--- invocation\n")[1:]
+        ]
+        converters = [b for b in blocks if any(a.endswith("prepare_agentworld.py") for a in b)]
+        self.assertTrue(converters, blocks)
+        args = converters[0]
         self.assertIn("--checksum-log", args)
         idx = args.index("--checksum-log")
         self.assertEqual(pathlib.Path(args[idx + 1]), expected_log)

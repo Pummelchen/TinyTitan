@@ -173,6 +173,11 @@ def api_call(path: pathlib.Path, prompt: str, timeout: int) -> tuple[int, str]:
         "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}, part]}],
         "max_tokens": 32,
         "temperature": 0,
+        # The model's card default is thinking on, and the reasoning spends the
+        # whole 32-token budget: measured on a corpus PDF, finish=length with an
+        # empty content and the answer only in reasoning_content. Thinking off
+        # answers the same page in 3 tokens.
+        "reasoning_effort": "off",
     }
     req = urllib.request.Request(
         SERVER + "/v1/chat/completions",
@@ -191,8 +196,19 @@ def api_call(path: pathlib.Path, prompt: str, timeout: int) -> tuple[int, str]:
 
 def adapter(client: str, path: pathlib.Path, prompt: str) -> tuple[list[str], dict, str | None]:
     if client == "opencode":
+        # `#off` is the provider file's thinking-off variant. The bare model id
+        # leaves the server on its card default, and the reasoning then costs
+        # minutes per row.
         return (
-            ["opencode", "run", "--model", f"tinytitan/{MODEL}", "--file", str(path), prompt],
+            [
+                "opencode",
+                "run",
+                "--model",
+                f"tinytitan/{MODEL}#off",
+                "--file",
+                str(path),
+                prompt,
+            ],
             {},
             None,
         )
@@ -407,7 +423,7 @@ def main() -> int:
     parser.add_argument("--formats", default="photos,pdf,videos")
     parser.add_argument("--subjects", default="")
     parser.add_argument("--limit", type=int, default=0)
-    parser.add_argument("--timeout", type=int, default=240)
+    parser.add_argument("--timeout", type=int, default=1800)
     parser.add_argument("--out", default=".build/media-matrix")
     parser.add_argument(
         "--controls",
@@ -442,6 +458,7 @@ def main() -> int:
         if not path.is_file() or path.suffix.lower() not in MIMES:
             raise SystemExit(f"--file {options.file}: not a media fixture")
         prompt = PROMPTS[media_kind(path)]
+        RUN_CWD.mkdir(parents=True, exist_ok=True)
         if options.client == "api":
             code, out = api_call(path, prompt, options.timeout)
             print(f"exit={code}\n{out}")
