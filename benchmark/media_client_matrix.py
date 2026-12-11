@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Client x media matrix for TT-151: attach a fixture through each terminal
-agent and check the answer against the file stem.
+agent and check the answer against the subject `media_test/manifest.json`
+records for that fixture.
 
 This is a benchmark harness, not a gate: it drives real clients against a
 TinyTitan server the operator already started (it never starts, stops or
@@ -92,6 +93,16 @@ def corpus_subject(path: pathlib.Path) -> str:
     return path.stem
 
 
+MIMES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".pdf": "application/pdf",
+    ".mp4": "video/mp4",
+}
+
+
 def media_kind(path: pathlib.Path) -> str:
     suffix = path.suffix.lower()
     if suffix in (".jpg", ".jpeg", ".png", ".webp"):
@@ -106,13 +117,7 @@ def b64(path: pathlib.Path) -> str:
 
 
 def mime(path: pathlib.Path) -> str:
-    return {
-        ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".png": "image/png",
-        ".pdf": "application/pdf",
-        ".mp4": "video/mp4",
-    }[path.suffix.lower()]
+    return MIMES[path.suffix.lower()]
 
 
 RUN_CWD = pathlib.Path(".build/media-run").resolve()
@@ -434,16 +439,9 @@ def main() -> int:
         if not options.client:
             raise SystemExit("--file needs --client")
         path = pathlib.Path(options.file).resolve()
-        kind = media_kind(path)
-        if kind not in PROMPTS:
-            kind = {
-                ".jpg": "photos",
-                ".jpeg": "photos",
-                ".png": "photos",
-                ".pdf": "pdf",
-                ".mp4": "videos",
-            }.get(path.suffix.lower(), kind)
-        prompt = PROMPTS.get(kind, "Describe this file in one word.")
+        if not path.is_file() or path.suffix.lower() not in MIMES:
+            raise SystemExit(f"--file {options.file}: not a media fixture")
+        prompt = PROMPTS[media_kind(path)]
         if options.client == "api":
             code, out = api_call(path, prompt, options.timeout)
             print(f"exit={code}\n{out}")
@@ -464,6 +462,15 @@ def main() -> int:
         if controls
         else pathlib.Path("media_test").glob("*/*")
     )
+    # A client that ran here before leaves its own state next to the fixture
+    # (codewhale writes .codewhale/), and the glob would count it as one.
+    fixtures = []
+    for path in players:
+        if path.is_file() and path.suffix.lower() in MIMES:
+            fixtures.append(path)
+        else:
+            print(f"skip {path}: not a media fixture", file=sys.stderr)
+    players = fixtures
     if options.subjects and not controls:
         wanted = {s.strip() for s in options.subjects.split(",")}
         players = [p for p in players if corpus_subject(p) in wanted]
@@ -482,8 +489,31 @@ def main() -> int:
                 by_format[p.parent.name] = n + 1
         players = kept
 
+    # A run with nothing to attach writes an empty results.jsonl and an empty
+    # summary table, and exits 0 -- a green row over a measurement that never
+    # happened, which is the one thing this harness exists to prevent.
+    if not players:
+        source = "media_control/" if controls else "media_test/*/*"
+        if controls:
+            filters = ["control suffixes .jpg/.jpeg/.pdf"]
+        else:
+            filters = [f"--formats {options.formats}"]
+        if options.subjects and not controls:
+            filters.append(f"--subjects {options.subjects}")
+        if options.limit:
+            filters.append(f"--limit {options.limit}")
+        print(
+            f"refusing to run: no fixture under {source} survives {', '.join(filters)}; "
+            "nothing was written",
+            file=sys.stderr,
+        )
+        return 2
+
     outdir = pathlib.Path(options.out)
     outdir.mkdir(parents=True, exist_ok=True)
+    # The clients run in a scratch tree so an @mention is rebased there and
+    # never into the repository; without it every client reports 127.
+    RUN_CWD.mkdir(parents=True, exist_ok=True)
     done: set[tuple[str, str, str]] = set()
     for existing in outdir.glob("*.jsonl"):
         if existing.name == "results.jsonl":
@@ -511,7 +541,7 @@ def main() -> int:
                     "client": client,
                     "format": kind,
                     "file": path.name,
-                    "subject": path.stem,
+                    "subject": subject,
                     "exit": 0,
                     "pass": False,
                     "unsupported": True,
@@ -546,6 +576,16 @@ def main() -> int:
             )
             (outdir / f"{client}-{path.parent.name}.jsonl").open("a").write(json.dumps(row) + "\n")
 
+    # A resumed run that found every row already recorded would otherwise
+    # overwrite results.jsonl and summary.md with a table of nothing.
+    if not rows:
+        print(
+            f"refusing to write: every row was already recorded under {outdir}; "
+            "the existing records were left alone",
+            file=sys.stderr,
+        )
+        return 2
+
     (outdir / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     summary = [
         "# Client x media matrix",
@@ -553,8 +593,10 @@ def main() -> int:
         "| Client | Format | Pass | Total |",
         "| --- | --- | ---: | ---: |",
     ]
+    # The formats come from the rows, not from --formats: a control run records
+    # format `control`, which no default format name would ever match.
     for client in clients:
-        for fmt in sorted(formats):
+        for fmt in sorted({row["format"] for row in rows}):
             subset = [r for r in rows if r["client"] == client and r["format"] == fmt]
             if subset:
                 summary.append(

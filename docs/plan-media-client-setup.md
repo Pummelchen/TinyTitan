@@ -163,9 +163,10 @@ not all exercised end-to-end in this pass.
 | 12 | OpenHands | `openhands` | SDK 1.21.0 | read tool |
 
 The corpus is `media_test/`: 25 subjects, each a JPEG (420–960 px), a one-page
-PDF and a ~5 s H.264 clip. The harness is
-`benchmark/media_client_matrix.py`; it checks the model's answer against the
-file stem and records `PASS`/`FAIL` per row.
+PDF and a ~5 s H.264 clip, named by CRC32 so a file name cannot leak the
+answer. The harness is `benchmark/media_client_matrix.py`; it checks the
+model's answer against the subject `media_test/manifest.json` records for that
+fixture and records `PASS`/`FAIL` per row.
 
 ## Evidence log
 
@@ -276,9 +277,10 @@ not all exercised end-to-end in this pass.
 | 12 | OpenHands | `openhands` | SDK 1.21.0 | read tool |
 
 The corpus is `media_test/`: 25 subjects, each a JPEG (420–960 px), a one-page
-PDF and a ~5 s H.264 clip. The harness is
-`benchmark/media_client_matrix.py`; it checks the model's answer against the
-file stem and records `PASS`/`FAIL` per row.
+PDF and a ~5 s H.264 clip, named by CRC32 so a file name cannot leak the
+answer. The harness is `benchmark/media_client_matrix.py`; it checks the
+model's answer against the subject `media_test/manifest.json` records for that
+fixture and records `PASS`/`FAIL` per row.
 
 ## Evidence log
 

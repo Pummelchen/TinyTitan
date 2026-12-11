@@ -847,6 +847,11 @@ jobs:
         # running the tiered repacker's profile generator over a synthetic trace
         # in a temp directory. It is registered here because it was committed in
         # b24d12f with no CI step naming it, so it ran on one laptop only.
+        # `test_media_client_matrix` joined on 2026-12-11: 10 tests in 0.03 s,
+        # stdlib-only, driving `media_client_matrix.py`'s `main()` in a temp tree
+        # with `run()` stubbed. It pins that a run with no fixture -- the shape
+        # the absent `media_control/` made real -- refuses at 2 and writes
+        # nothing, instead of exiting 0 over an empty summary table.
         run: |
           cd benchmark
           python3 -m unittest test_internal_speeds \
@@ -881,7 +886,8 @@ jobs:
             test_tinytitan_usecap_ab test_tinytitan_price_pair \
             test_tinytitan_round_budget test_tinytitan_gpu_contention \
             test_tinytitan_host_path_split \
-            test_quality_floor test_tinytitan_bench_compare
+            test_quality_floor test_tinytitan_bench_compare \
+            test_media_client_matrix
       - name: T6 reply-check labels and the gate scorer
         # The reply-check measurement is only as good as its labels, and every
         # label comes from a detector a hand review already corrected. These

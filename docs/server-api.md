@@ -122,9 +122,13 @@ client's prompt and tool definitions; 1 MiB refused a real Codex image turn with
 
 ## What every protocol shares
 
-- **Text only.** Image, file, audio and document inputs are refused with the
-  protocol's error envelope naming the offending part
-  (`unsupported_content` / `invalid_request_error`), never silently dropped.
+- **Media.** Image, video and PDF parts are accepted on a route whose plugin
+  declares them and whose vision sidecar is present, decoded as the paragraph
+  above describes; an install without the sidecar refuses image content by name.
+  Audio is supported nowhere: `input_audio` is refused with
+  `unsupported_content`, as is any unknown part type, and a part is never
+  silently dropped. The text-only reader is used only where media has no
+  meaning — a `system`/`developer` item and the assistant output.
 - **Function tools.** Tools are the client's to run; the server returns the
   call. The server runs exactly one kind of tool itself: its own `memory_*`
   functions, when memory tools are on (see `agent-memory.md`). Hosted tool

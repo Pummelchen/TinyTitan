@@ -221,14 +221,56 @@ struct PDFMediaTests {
     }
 
     @Test func aPageCanBeRenderedAtAHigherEdge() throws {
-        // TINYTITAN_PDF_PAGE_EDGE must actually change the raster, or the
-        // small-print quality knob would be a no-op.
+        // The top of the range TINYTITAN_PDF_PAGE_EDGE accepts.
         let pages = try PDFPageRenderer.pageImages(
-            data: try pdf(pages: 1), maxEdge: 1024)
+            data: try pdf(pages: 1), maxEdge: 2048)
         let source = try #require(
             CGImageSourceCreateWithData(pages[0] as CFData, nil))
         let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        #expect(max(image.width, image.height) == 1024)
+        #expect(max(image.width, image.height) == 2048)
+    }
+
+    @Test func thePageEdgeKnobReachesTheRequestPath() throws {
+        // The knob is read inside the validator, so a test that passes
+        // `maxEdge:` itself proves nothing about the environment an operator
+        // sets; this drives one request through validate() under the knob.
+        let previous = ProcessInfo.processInfo.environment["TINYTITAN_PDF_PAGE_EDGE"]
+        defer {
+            if let previous {
+                setenv("TINYTITAN_PDF_PAGE_EDGE", previous, 1)
+            } else {
+                unsetenv("TINYTITAN_PDF_PAGE_EDGE")
+            }
+        }
+        let encoded = try pdf(pages: 1).base64EncodedString()
+        let request: [String: Any] = [
+            "model": "m",
+            "messages": [
+                [
+                    "role": "user",
+                    "content": [
+                        ["type": "file", "file_data": "data:application/pdf;base64,\(encoded)"]
+                    ],
+                ]
+            ],
+        ]
+        let decoded = try JSONDecoder().decode(
+            OpenAIChatRequest.self,
+            from: try JSONSerialization.data(withJSONObject: request))
+
+        setenv("TINYTITAN_PDF_PAGE_EDGE", "512", 1)
+        #expect(PDFPageRenderer.configuredMaxEdge() == 512)
+        let validated = try OpenAIRequestValidator.validate(decoded, modelID: "m")
+        let source = try #require(
+            CGImageSourceCreateWithData(validated.images[0] as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(max(image.width, image.height) == 512)
+
+        // Outside 512...2048, or not a number at all, the default stands.
+        for rejected in ["511", "2049", "0", "-1024", "1e3", ""] {
+            setenv("TINYTITAN_PDF_PAGE_EDGE", rejected, 1)
+            #expect(PDFPageRenderer.configuredMaxEdge() == PDFPageRenderer.defaultMaxEdge)
+        }
     }
 
     @Test func anAnthropicDocumentBecomesPageImages() throws {
