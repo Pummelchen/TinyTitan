@@ -50,6 +50,7 @@ import textwrap
 
 WRAP = 100
 CHECKSUM_HEADING = "### Checksum"
+CHECKSUM_HEADING_H2 = "## Checksum"
 BULLET = re.compile(r"^[-*]\s+")
 ORDERED = re.compile(r"^\d+\.\s+")
 
@@ -183,12 +184,23 @@ def main() -> int:
             return
         items = list(lead)
         lead.clear()
-        if any(BULLET.match(item) for item in items):
-            for item in items:
-                out.extend(wrap_bullet(BULLET.sub("", item).strip(), args.width))
-        else:
+        if not any(BULLET.match(item) for item in items):
             text = " ".join(" ".join(items).split())
             out.extend(textwrap.wrap(text, width=args.width, break_long_words=False))
+            return
+        # A bullet that wraps in the source is one item, not one per line: the
+        # continuation lines belong to the marker above them, and giving each
+        # its own marker publishes a list of sentence fragments.
+        grouped: list[str] = []
+        for item in items:
+            if BULLET.match(item):
+                grouped.append(BULLET.sub("", item).strip())
+            elif grouped:
+                grouped[-1] = f"{grouped[-1]} {item}"
+            else:
+                grouped.append(item)
+        for item in grouped:
+            out.extend(wrap_bullet(item, args.width))
 
     def flush_all() -> None:
         flush_bullet()
@@ -266,7 +278,10 @@ def main() -> int:
         if stripped.startswith("## "):
             flush_lead() if mode == "lead" else flush_all()
             blank()
-            mode = "lead"
+            # The shipped notes carry `## Checksum`; the runbook writes the same
+            # section as `### Checksum`. Either heading ends the prose, because
+            # a digest joined into a paragraph is not a checksum block.
+            mode = "checksum" if stripped == CHECKSUM_HEADING_H2 else "lead"
             out.append(stripped)
             blank()
             continue

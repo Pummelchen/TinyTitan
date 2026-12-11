@@ -452,5 +452,55 @@ class OperatorArgumentValidationTests(unittest.TestCase):
         self.assertEqual(result.compact_out, "")
 
 
+class LeadBulletAndChecksumHeadingTests(unittest.TestCase):
+    """A wrapped bullet is one item, and a checksum block stays a block.
+
+    Both shapes are what the shipped notes actually use: a `## Highlights`
+    section whose bullets wrap in the source, and a `## Checksum` section. The
+    compactor read a `## ` section as its lead block and emitted one marker per
+    source line, so a wrapped bullet published as a list of sentence fragments
+    and the six checksum lines were joined into a paragraph. Measured on the
+    7.6.4 notes: seven bullets became 43.
+    """
+
+    WRAPPED = (
+        "# TinyTitan 9.9 LTS\n"
+        "\n"
+        "Released 2026-12-11.\n"
+        "\n"
+        "## Highlights\n"
+        "\n"
+        "- **A claim that wraps.** The first line of the item ends here and\n"
+        "  the second line continues the same item.\n"
+        "- **A second claim.** Short.\n"
+        "\n"
+        "## Checksum\n"
+        "\n"
+        "`tinytitan-9.9-macos-arm64.tar.gz` sha256: `SHA256_PENDING`\n"
+        "`tinytitan-9.9-macos-arm64.tar.gz` size: `ARCHIVE_BYTES_PENDING` bytes\n"
+    )
+
+    def test_a_wrapped_bullet_under_a_heading_stays_one_item(self) -> None:
+        result = compact(self.WRAPPED)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        markers = [line for line in result.compact_out.splitlines() if line.startswith("- ")]
+        self.assertEqual(len(markers), 2, result.compact_out)
+        self.assertNotIn("- the second line continues", result.compact_out)
+        # The item re-wraps at the compact width, so the continuation may land
+        # on the next line; the text still has to be there, once.
+        self.assertIn(
+            "the second line continues the same item", " ".join(result.compact_out.split())
+        )
+
+    def test_a_level_two_checksum_heading_keeps_its_lines(self) -> None:
+        result = compact(self.WRAPPED)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.compact_out.splitlines()
+        self.assertIn("`tinytitan-9.9-macos-arm64.tar.gz` sha256: `SHA256_PENDING`", lines)
+        self.assertIn(
+            "`tinytitan-9.9-macos-arm64.tar.gz` size: `ARCHIVE_BYTES_PENDING` bytes", lines
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
