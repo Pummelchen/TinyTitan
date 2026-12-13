@@ -70,8 +70,9 @@ package enum VideoPreprocessor {
             throw VisionTowerError.badGeometry("video frames must all be the same size")
         }
         var padded = frames
+        let lastFrame = frames.last ?? first
         while padded.count % config.temporalPatchSize != 0 {
-            padded.append(first)
+            padded.append(lastFrame)
         }
         let size = try smartResize(
             numFrames: padded.count, height: first.height, width: first.width,

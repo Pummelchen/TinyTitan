@@ -18,8 +18,8 @@ package enum PDFPageRenderer {
     /// 512 keeps the CPU tower in tens of seconds but turns a normal A4 page
     /// into a thumbnail, so small print is unreadable to the model. Doubling
     /// the edge quadruples the page's visual tokens (512 -> 1024 is ~176 ->
-    /// ~700 tokens per page) and the tower time with it, which is why this is
-    /// an operator choice and not a new default.
+    /// ~700 tokens per page) and the tower time with it, so operators who
+    /// prefer speed can set `TINYTITAN_PDF_PAGE_EDGE=512`.
     package static func configuredMaxEdge() -> Int {
         guard
             let raw = ProcessInfo.processInfo.environment["TINYTITAN_PDF_PAGE_EDGE"],
@@ -69,8 +69,9 @@ package enum PDFPageRenderer {
                 throw Failure.renderFailed(pageNumber)
             }
             let box = page.getBoxRect(.mediaBox)
-            let width = max(box.width, 1)
-            let height = max(box.height, 1)
+            let rotated = abs(page.rotationAngle) % 180 != 0
+            let width = max(rotated ? box.height : box.width, 1)
+            let height = max(rotated ? box.width : box.height, 1)
             let scale = Double(maxEdge) / Double(max(width, height))
             let pixelWidth = max(Int((width * scale).rounded()), 1)
             let pixelHeight = max(Int((height * scale).rounded()), 1)
@@ -83,10 +84,12 @@ package enum PDFPageRenderer {
             else {
                 throw Failure.renderFailed(pageNumber)
             }
+            let targetRect = CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight)
             context.setFillColor(CGColor(gray: 1, alpha: 1))
-            context.fill(CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
-            context.scaleBy(
-                x: CGFloat(pixelWidth) / width, y: CGFloat(pixelHeight) / height)
+            context.fill(targetRect)
+            context.concatenate(
+                page.getDrawingTransform(
+                    .mediaBox, rect: targetRect, rotate: 0, preserveAspectRatio: true))
             context.drawPDFPage(page)
             guard let image = context.makeImage() else {
                 throw Failure.renderFailed(pageNumber)

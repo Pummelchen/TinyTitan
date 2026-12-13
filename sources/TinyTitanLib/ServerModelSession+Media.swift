@@ -162,11 +162,6 @@ extension ServerModelSession {
         tokenizer: GFTokenizer
     ) throws {
         guard imageIndex < images.count || videoIndex < videos.count else { return }
-        guard let startID, let endID else {
-            throw ServerRequestError.invalid(
-                message: "prompt has fewer media placeholders than media",
-                param: "messages", code: "invalid_media")
-        }
         while imageIndex < images.count {
             guard let imagePadID else {
                 throw ServerRequestError.invalid(
@@ -175,16 +170,30 @@ extension ServerModelSession {
             }
             let image = images[imageIndex]
             imageIndex += 1
-            out.append(startID)
-            blocks.append(
-                MediaEmbeddings.Block(
-                    startPosition: out.count,
-                    hiddenSize: image.hiddenSize, rows: image.rows))
-            out.append(
-                contentsOf: Array(repeating: imagePadID, count: image.tokenCount))
-            out.append(endID)
+            if let startID, let endID {
+                out.append(startID)
+                blocks.append(
+                    MediaEmbeddings.Block(
+                        startPosition: out.count,
+                        hiddenSize: image.hiddenSize, rows: image.rows))
+                out.append(
+                    contentsOf: Array(repeating: imagePadID, count: image.tokenCount))
+                out.append(endID)
+            } else {
+                blocks.append(
+                    MediaEmbeddings.Block(
+                        startPosition: out.count,
+                        hiddenSize: image.hiddenSize, rows: image.rows))
+                out.append(
+                    contentsOf: Array(repeating: imagePadID, count: image.tokenCount))
+            }
         }
         while videoIndex < videos.count {
+            guard let startID, let endID else {
+                throw ServerRequestError.invalid(
+                    message: "prompt has fewer media placeholders than media",
+                    param: "messages", code: "invalid_media")
+            }
             guard let videoPadID else {
                 throw ServerRequestError.invalid(
                     message: "the tokenizer has no video pad token",

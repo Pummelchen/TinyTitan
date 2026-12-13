@@ -143,6 +143,10 @@ package enum VideoFrameSampler {
                 throw Failure.unreadable("cannot decode a video frame: \(error)")
             }
         }
+        if frames.count == 1, let onlyFrame = frames.first, let onlyTime = times.first {
+            frames.append(onlyFrame)
+            times.append(onlyTime)
+        }
         return Sampled(frames: frames, times: times)
     }
 }

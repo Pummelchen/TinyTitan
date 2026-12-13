@@ -479,7 +479,8 @@ public enum AnthropicMapper {
             logprobs: nil,
             presencePenalty: nil,
             frequencyPenalty: nil,
-            reasoningEffort: thinkingLevel?.rawValue,
+            reasoningEffort: try thinkingLevel?.rawValue
+                ?? (request.thinking == nil ? outputEffort(request.outputConfig) : nil),
             responseFormat: responseFormat)
     }
 

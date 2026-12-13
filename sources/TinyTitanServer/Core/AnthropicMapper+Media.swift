@@ -21,7 +21,7 @@ extension AnthropicMapper {
             else {
                 throw invalid("base64 image requires media_type and data", param)
             }
-            guard ["image/png", "image/jpeg", "image/webp"].contains(media) else {
+            guard ["image/png", "image/jpeg", "image/webp", "image/gif"].contains(media) else {
                 throw invalid("unsupported image media type \(media)", param)
             }
             return OpenAITextPart(
@@ -81,5 +81,25 @@ extension AnthropicMapper {
         }
         flush()
         return result
+    }
+
+    /// Maps Anthropic `output_config.effort` onto the chat-wire reasoning effort.
+    static func outputEffort(_ config: JSONValue?) throws -> String? {
+        guard let config, case .object(let dict) = config, let raw = dict["effort"] else {
+            return nil
+        }
+        guard case .string(let effort) = raw else {
+            throw invalid("output_config.effort must be a string", "output_config.effort")
+        }
+        switch effort.lowercased() {
+        case "low", "medium", "high", "xhigh":
+            return effort.lowercased()
+        case "max":
+            return "xhigh"
+        default:
+            throw invalid(
+                "output_config.effort must be low, medium, high, xhigh, or max",
+                "output_config.effort")
+        }
     }
 }
